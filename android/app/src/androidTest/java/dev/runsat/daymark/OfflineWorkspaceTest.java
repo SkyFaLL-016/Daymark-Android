@@ -10,12 +10,15 @@ import org.junit.runner.RunWith;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 
 @RunWith(AndroidJUnit4.class)
 public class OfflineWorkspaceTest {
@@ -48,20 +51,15 @@ public class OfflineWorkspaceTest {
         OfflineStore.Session owner = activate(initial, OWNER);
         new OfflineWorkspace(initial).edit(owner.generation, "note", "", "create",
             new JSONObject().put("title", "Private draft").put("content", DRAFT), null);
+        File liveWal = context.getDatabasePath(name + "-wal");
+        assertTrue("WAL must exist before checkpoint", liveWal.isFile() && liveWal.length() > 0);
+        assertEncrypted(liveWal);
         initial.close();
 
         OfflineStore reopened = new OfflineStore(context, name);
         OfflineWorkspace workspace = new OfflineWorkspace(reopened);
         assertEquals(1, workspace.snapshot().getInt("pending"));
-        try (FileInputStream input = new FileInputStream(context.getDatabasePath(name));
-             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[1024];
-            int read;
-            while ((read = input.read(buffer)) != -1) bytes.write(buffer, 0, read);
-            String raw = new String(bytes.toByteArray(), StandardCharsets.ISO_8859_1);
-            assertFalse(raw.contains(DRAFT));
-            assertFalse(raw.contains("ACCESS_TEST_VALUE_MUST_BE_ENCRYPTED"));
-        }
+        assertEncrypted(context.getDatabasePath(name));
         reopened.transaction(db -> { reopened.lock(db, owner, true, false); return null; });
         reopened.destroySignedOutKeys(OWNER);
         assertFalse(workspace.snapshot().getBoolean("signed_in"));
@@ -73,5 +71,45 @@ public class OfflineWorkspaceTest {
         activate(reopened, OWNER);
         assertTrue(workspace.snapshot().toString().contains(DRAFT));
         reopened.close();
+    }
+
+    private static void assertEncrypted(File file) throws Exception {
+        try (FileInputStream input = new FileInputStream(file);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) bytes.write(buffer, 0, read);
+            String raw = new String(bytes.toByteArray(), StandardCharsets.ISO_8859_1);
+            assertFalse(raw.contains(DRAFT));
+            assertFalse(raw.contains("ACCESS_TEST_VALUE_MUST_BE_ENCRYPTED"));
+        }
+    }
+
+    @Test public void authenticatedEncryptionAndMissingKeyFailClosed() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String name = "workspace-crypto-" + UUID.randomUUID() + ".db";
+        try (OfflineStore store = new OfflineStore(context, name)) {
+            OfflineStore.Session owner = activate(store, OWNER);
+            store.transaction(db -> {
+                store.put(db, owner.account, "metadata", "probe", new JSONObject().put("text", DRAFT));
+                return null;
+            });
+            assertThrows(Exception.class, () -> store.transaction(db -> {
+                db.execSQL("INSERT INTO records(account,bucket,id,payload) "
+                    + "SELECT account,bucket,'swapped',payload FROM records WHERE account=? AND bucket='metadata' AND id='probe'",
+                    new Object[]{owner.account});
+                return store.get(db, owner.account, "metadata", "swapped");
+            }));
+            assertEquals(DRAFT, store.transaction(db -> store.get(db, owner.account, "metadata", "probe").getString("text")));
+            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            String alias = "daymark.v1." + name + ".data." + owner.account;
+            keys.deleteEntry(alias);
+            assertThrows(IllegalStateException.class, () -> store.transaction(db -> {
+                store.put(db, owner.account, "metadata", "new", new JSONObject());
+                return null;
+            }));
+            assertFalse(keys.containsAlias(alias));
+        }
     }
 }

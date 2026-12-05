@@ -1,5 +1,6 @@
 package dev.runsat.daymark;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -86,7 +87,11 @@ final class MobileClient {
                 if (output.size() + count > MAX_RESPONSE_BYTES) throw new IOException("API response exceeded the device limit");
                 output.write(buffer, 0, count);
             }
-            return new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            try {
+                return new JSONObject(new String(output.toByteArray(), StandardCharsets.UTF_8));
+            } catch (JSONException malformed) {
+                throw new IOException("Incomplete or invalid Daymark API response", malformed);
+            }
         }
     }
 }

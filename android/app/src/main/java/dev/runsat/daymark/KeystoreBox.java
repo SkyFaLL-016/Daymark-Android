@@ -40,9 +40,9 @@ final class KeystoreBox {
         return generator.generateKey();
     }
 
-    synchronized byte[] seal(String compartment, String binding, String value) throws Exception {
+    synchronized byte[] seal(String compartment, String binding, String value, boolean allowKeyCreation) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, key(compartment, true));
+        cipher.init(Cipher.ENCRYPT_MODE, key(compartment, allowKeyCreation));
         cipher.updateAAD(binding.getBytes(StandardCharsets.UTF_8));
         byte[] nonce = cipher.getIV();
         if (nonce.length != NONCE_BYTES) throw new IllegalStateException("Unexpected storage nonce");

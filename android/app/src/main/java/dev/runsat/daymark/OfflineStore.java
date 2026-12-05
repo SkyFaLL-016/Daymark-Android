@@ -32,6 +32,12 @@ final class OfflineStore extends SQLiteOpenHelper {
     }
 
     @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        db.execSQL("PRAGMA synchronous=FULL");
+    }
+
+    @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE records(account TEXT NOT NULL, bucket TEXT NOT NULL, id TEXT NOT NULL,"
             + " payload BLOB NOT NULL, PRIMARY KEY(account,bucket,id)) WITHOUT ROWID");
@@ -100,8 +106,25 @@ final class OfflineStore extends SQLiteOpenHelper {
         return getDatabaseName() + "|" + account + "|" + bucket + "|" + id;
     }
 
-    private byte[] seal(String account, String bucket, String id, JSONObject value) throws Exception {
-        return keys.seal(compartment(account, bucket), binding(account, bucket, id), value.toString());
+    private byte[] seal(SQLiteDatabase db, String account, String bucket, String id, JSONObject value) throws Exception {
+        String query;
+        String[] parameters;
+        if (account.equals(DEVICE)) {
+            query = "SELECT 1 FROM records WHERE account=? LIMIT 1";
+            parameters = new String[]{account};
+        } else if (bucket.equals("credentials")) {
+            query = "SELECT 1 FROM records WHERE account=? AND bucket='credentials' LIMIT 1";
+            parameters = new String[]{account};
+        } else {
+            query = "SELECT 1 FROM records WHERE account=? AND bucket<>'credentials' "
+                + "UNION ALL SELECT 1 FROM outbox WHERE account=? LIMIT 1";
+            parameters = new String[]{account, account};
+        }
+        try (Cursor existing = db.rawQuery(query, parameters)) {
+            // Existing ciphertext is proof that this compartment already had a key.
+            return keys.seal(compartment(account, bucket), binding(account, bucket, id), value.toString(),
+                !existing.moveToFirst());
+        }
     }
 
     private JSONObject open(String account, String bucket, String id, byte[] value) throws Exception {
@@ -120,7 +143,7 @@ final class OfflineStore extends SQLiteOpenHelper {
         row.put("account", account);
         row.put("bucket", bucket);
         row.put("id", id);
-        row.put("payload", seal(account, bucket, id, value));
+        row.put("payload", seal(db, account, bucket, id, value));
         if (db.insertWithOnConflict("records", null, row, SQLiteDatabase.CONFLICT_REPLACE) == -1
             && get(db, account, bucket, id) == null) {
             throw new IllegalStateException("Unable to store workspace record");
@@ -224,7 +247,7 @@ final class OfflineStore extends SQLiteOpenHelper {
         ContentValues row = new ContentValues();
         row.put("account", session.account);
         row.put("id", id);
-        row.put("payload", seal(session.account, "outbox", id, operation));
+        row.put("payload", seal(db, session.account, "outbox", id, operation));
         db.insertOrThrow("outbox", null, row);
         change(db);
     }
@@ -232,7 +255,7 @@ final class OfflineStore extends SQLiteOpenHelper {
     void updateIntent(SQLiteDatabase db, String account, JSONObject operation) throws Exception {
         String id = operation.getString("operation_id");
         ContentValues row = new ContentValues();
-        row.put("payload", seal(account, "outbox", id, operation));
+        row.put("payload", seal(db, account, "outbox", id, operation));
         if (db.update("outbox", row, "account=? AND id=?", new String[]{account, id}) != 1) {
             throw new IllegalStateException("Pending change is missing");
         }
@@ -244,7 +267,7 @@ final class OfflineStore extends SQLiteOpenHelper {
         operation.put("operation_id", newId);
         ContentValues row = new ContentValues();
         row.put("id", newId);
-        row.put("payload", seal(account, "outbox", newId, operation));
+        row.put("payload", seal(db, account, "outbox", newId, operation));
         if (db.update("outbox", row, "account=? AND id=?", new String[]{account, oldId}) != 1) {
             throw new IllegalStateException("Pending change is missing");
         }

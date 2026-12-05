@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("dev.runsat.daymark", appContext.getPackageName());
+        assertEquals(dev.runsat.daymark.BuildConfig.APPLICATION_ID, appContext.getPackageName());
     }
 }
