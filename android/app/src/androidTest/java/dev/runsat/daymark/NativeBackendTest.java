@@ -25,7 +25,8 @@ public class NativeBackendTest {
         JSONArray records = view.getJSONArray("records");
         for (int i = 0; i < records.length(); i++) {
             JSONObject record = records.getJSONObject(i);
-            if (kind.equals(record.getString("kind")) && title.equals(record.getJSONObject("fields").optString("title"))) {
+            JSONObject fields = record.getJSONObject("fields");
+            if (kind.equals(record.getString("kind")) && title.equals(fields.optString("title", fields.optString("name")))) {
                 return record;
             }
         }
@@ -99,6 +100,24 @@ public class NativeBackendTest {
             assertEquals(0, workspace.snapshot().getInt("pending"));
             assertFalse(workspace.snapshot().toString().contains("Sealed draft"));
             assertEquals(1, store.transaction(db -> store.queue(db, owner.account)).length());
+
+            OfflineStore.Session next = store.transaction(store::current);
+            workspace.edit(next.generation, "project", "", "create", new JSONObject().put("name", "Offline project"), null);
+            JSONObject project = item(workspace.snapshot(), "project", "Offline project");
+            workspace.edit(next.generation, "task", "", "create", new JSONObject().put("title", "Offline task")
+                .put("project_id", project.getString("id")).put("due_date", "2026-12-20"), null);
+            JSONObject task = item(workspace.snapshot(), "task", "Offline task");
+            workspace.edit(next.generation, "task", task.getString("id"), "edit",
+                new JSONObject().put("completed", true), task.getJSONObject("fields"));
+            assertTrue(sync.run(0));
+            assertEquals(0, workspace.snapshot().getInt("pending"));
+            project = item(workspace.snapshot(), "project", "Offline project");
+            workspace.edit(next.generation, "project", project.getString("id"), "delete", new JSONObject(), project.getJSONObject("fields"));
+            assertTrue(sync.run(0));
+            task = item(workspace.snapshot(), "task", "Offline task");
+            assertTrue(task.getJSONObject("fields").getBoolean("completed"));
+            assertTrue(task.getJSONObject("fields").isNull("project_id"));
+            assertEquals("2026-12-20", task.getJSONObject("fields").getString("due_date"));
         }
     }
 }

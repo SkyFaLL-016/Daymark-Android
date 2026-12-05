@@ -19,6 +19,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class OfflineWorkspaceTest {
@@ -110,6 +111,28 @@ public class OfflineWorkspaceTest {
                 return null;
             }));
             assertFalse(keys.containsAlias(alias));
+        }
+    }
+
+    @Test public void draftAcrossProcess() throws Exception {
+        String run = InstrumentationRegistry.getArguments().getString("restartFixture", "");
+        String phase = InstrumentationRegistry.getArguments().getString("restartMode", "");
+        assumeTrue("Requires two separate instrumentation processes", run.matches("[a-f0-9]{32}"));
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try (OfflineStore store = new OfflineStore(context, "workspace-restart-" + run + ".db")) {
+            OfflineWorkspace workspace = new OfflineWorkspace(store);
+            if ("seed".equals(phase)) {
+                OfflineStore.Session owner = activate(store, OWNER);
+                workspace.edit(owner.generation, "note", "", "create",
+                    new JSONObject().put("title", run).put("content", DRAFT), null);
+            } else {
+                assertEquals("verify", phase);
+                JSONObject snapshot = workspace.snapshot();
+                assertEquals(1, snapshot.getInt("pending"));
+                JSONObject fields = snapshot.getJSONArray("records").getJSONObject(0).getJSONObject("fields");
+                assertEquals(run, fields.getString("title"));
+                assertEquals(DRAFT, fields.getString("content"));
+            }
         }
     }
 }
