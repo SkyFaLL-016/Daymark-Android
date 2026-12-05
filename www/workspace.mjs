@@ -1,4 +1,4 @@
-import { changeSummary, dashboard, dateKey, formattedDate, monthGrid, taskView } from "./view-model.mjs";
+import { changeSummary, dashboard, dateKey, monthGrid, taskView, workspaceDate, workspaceZone } from "./view-model.mjs";
 
 const native = window.Capacitor?.Plugins?.DaymarkWorkspace;
 const app = window.Capacitor?.Plugins?.App;
@@ -60,14 +60,14 @@ function projectNames() {
 
 function today() {
     try {
-        return dateKey(new Date(), preferences().timezone || "UTC");
+        return dateKey(new Date(), workspaceZone(preferences()));
     } catch {
         return dateKey();
     }
 }
 
 function preferencesDate(value) {
-    return formattedDate(value, preferences().date_format);
+    return workspaceDate(value, preferences());
 }
 
 function notice(message, inDialog = false) {

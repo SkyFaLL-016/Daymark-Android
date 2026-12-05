@@ -17,6 +17,15 @@ export function formattedDate(value, format = "long") {
         .format(new Date(value.slice(0, 10) + "T12:00:00Z"));
 }
 
+export function workspaceZone(preferences, deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+    return (preferences.timezone_mode === "auto" ? deviceZone : preferences.timezone) || "UTC";
+}
+
+export function workspaceDate(value, preferences, deviceZone) {
+    const date = value?.includes("T") ? dateKey(new Date(value), workspaceZone(preferences, deviceZone)) : value;
+    return formattedDate(date, preferences.date_format);
+}
+
 export function taskView(tasks, { filter = "all", search = "", sort = "recent", projectNames = new Map() } = {}) {
     const query = search.trim().toLocaleLowerCase();
     const due = (a, b) => (a.fields.due_date || "9999-12-31").localeCompare(b.fields.due_date || "9999-12-31");

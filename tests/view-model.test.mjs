@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { changeSummary, dashboard, dateKey, formattedDate, monthGrid, taskView } from "../www/view-model.mjs";
+import { changeSummary, dashboard, dateKey, formattedDate, monthGrid, taskView, workspaceDate } from "../www/view-model.mjs";
 
 function task(title, values = {}) {
     return { kind: "task", fields: { title, priority: "Medium", completed: false, ...values } };
@@ -34,6 +34,10 @@ test("date-only due dates and week starts are stable across time zones", () => {
     assert.equal(monthGrid(2026, 11, "monday")[0].key, "2026-11-30");
     assert.equal(monthGrid(2026, 11, "sunday")[0].key, "2026-11-29");
     assert.equal(monthGrid(2024, 1, "saturday").filter((day) => day.inMonth).length, 29);
+    const auto = { timezone: "UTC", timezone_mode: "auto", date_format: "iso" };
+    assert.equal(workspaceDate("2026-12-04T21:00:00Z", auto, "Asia/Kolkata"), "2026-12-05");
+    assert.equal(workspaceDate("2026-12-04", auto, "Asia/Kolkata"), "2026-12-04");
+    assert.equal(workspaceDate("2026-12-04T21:00:00Z", { ...auto, timezone_mode: "manual" }, "Asia/Kolkata"), "2026-12-04");
 });
 
 test("synchronization indicators distinguish connectivity and unresolved work", () => {
