@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">#242522</item>
+
+        <item name="android:statusBarColor">#242522</item>
+        <item name="android:navigationBarColor">#242522</item>
+
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+
+    <item name="windowSplashScreenBackground">#242522</item>
+
+    <item name="windowSplashScreenAnimatedIcon">@drawable/daymark_logo</item>
+
+    <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+
+</style>
+
+</resources>

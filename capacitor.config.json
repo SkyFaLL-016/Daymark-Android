@@ -1,0 +1,24 @@
+{
+  "appId": "dev.runsat.daymark",
+  "appName": "Daymark",
+  "webDir": "www",
+  "server": {
+    "url": "https://daymark.runs-at.dev",
+    "cleartext": false,
+    "allowNavigation": [],
+    "errorPath": "offline.html"
+  },
+  "android": {
+  "backgroundColor": "#242522",
+  "allowMixedContent": false,
+  "webContentsDebuggingEnabled": false,
+  "useLegacyBridge": false
+},
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "hidden": false,
+      "insetsHandling": "css"
+    }
+  }
+}

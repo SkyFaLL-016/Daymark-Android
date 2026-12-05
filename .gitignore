@@ -1,0 +1,50 @@
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Android build files
+.gradle/
+**/build/
+**/local.properties
+**/.cxx/
+**/.externalNativeBuild/
+*.apk
+*.aab
+
+# Generated Capacitor files
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+
+# Signing credentials
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+signing.properties
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

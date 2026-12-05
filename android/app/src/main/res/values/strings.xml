@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Daymark</string>
+    <string name="title_activity_main">Daymark</string>
+    <string name="package_name">dev.runsat.daymark</string>
+    <string name="custom_url_scheme">dev.runsat.daymark</string>
+</resources>
