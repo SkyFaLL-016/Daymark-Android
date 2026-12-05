@@ -15,7 +15,7 @@
 <body data-theme="stone" data-density="default" class="native-android">
     <section class="daymark-entry" id="entry">
         <div class="panel">
-            <div class="brand"><span class="brand-icon">D</span><span>Daymark<span class="brand-dot">.</span></span></div>
+            <div class="brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div>
             <h1 id="entry-title">Opening Daymark</h1>
             <p id="entry-message" role="status"></p>
             <div id="entry-actions" class="daymark-actions" hidden>
@@ -34,24 +34,24 @@
     </section>
     <div class="app-layout" id="workspace" hidden>
         <header class="mobile-header">
-            <div class="mobile-brand"><span class="brand-icon">D</span><span>Daymark<span class="brand-dot">.</span></span></div>
+            <div class="mobile-brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div>
             <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open navigation"><i data-lucide="menu"></i></button>
         </header>
         <div class="mobile-sidebar-backdrop" id="mobile-sidebar-backdrop" aria-hidden="true"></div>
         <aside class="sidebar" id="workspace-sidebar">
             <button class="mobile-sidebar-close" id="mobile-sidebar-close" type="button" aria-label="Close navigation"><i data-lucide="x"></i></button>
-            <div class="brand"><span class="brand-icon">D</span><span>Daymark<span class="brand-dot">.</span></span></div>
+            <div class="brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div>
             <div class="sidebar-label">WORKSPACE</div>
             <nav class="navigation" aria-label="Workspace navigation">
-                <a class="nav-link" href="#overview" data-route="overview"><i data-lucide="layout-dashboard"></i> Overview</a>
-                <a class="nav-link" href="#tasks" data-route="tasks"><i data-lucide="list-checks"></i> My Tasks</a>
-                <a class="nav-link" href="#calendar" data-route="calendar"><i data-lucide="calendar-days"></i> Calendar</a>
-                <a class="nav-link" href="#projects" data-route="projects"><i data-lucide="folder"></i> Projects</a>
-                <a class="nav-link" href="#notes" data-route="notes"><i data-lucide="notebook-pen"></i> Notes</a>
+                <a class="nav-link" href="#overview" data-route="overview" aria-label="Overview"><i data-lucide="layout-dashboard"></i> Overview</a>
+                <a class="nav-link" href="#tasks" data-route="tasks" aria-label="My Tasks"><i data-lucide="list-checks"></i> My Tasks</a>
+                <a class="nav-link" href="#calendar" data-route="calendar" aria-label="Calendar"><i data-lucide="calendar-days"></i> Calendar</a>
+                <a class="nav-link" href="#projects" data-route="projects" aria-label="Projects"><i data-lucide="folder"></i> Projects</a>
+                <a class="nav-link" href="#notes" data-route="notes" aria-label="Notes"><i data-lucide="notebook-pen"></i> Notes</a>
             </nav>
             <div class="sidebar-bottom">
                 <div class="sidebar-label">PERSONAL</div>
-                <a class="nav-link" href="#settings" data-route="settings"><i data-lucide="settings-2"></i> Settings</a>
+                <a class="nav-link" href="#settings" data-route="settings" aria-label="Settings"><i data-lucide="settings-2"></i> Settings</a>
                 <button type="button" class="nav-link logout-link" id="sign-out"><i data-lucide="log-out"></i> Log out</button>
                 <div class="profile"><div class="avatar" id="account-initial" aria-hidden="true"></div><div><strong id="account-name"></strong><small>Personal account</small></div></div>
             </div>
