@@ -229,23 +229,30 @@ function actions(record) {
 
 function taskRow(record) {
     const fields = record.fields;
-    const row = node("article", "task-item");
-    const toggle = button(fields.completed ? "✓" : "○", () => run(() => save("task", record.id, "edit", {
-        completed: !fields.completed
-    }, fields)), "complete-task-button daymark-task-toggle");
+    const row = node("div", "task-item" + (fields.completed ? " completed" : ""));
+    const main = node("div", "task-main");
+    const toggle = button("", () => run(() => save("task", record.id, "edit", { completed: !fields.completed }, fields)), "task-status" + (fields.completed ? " is-completed" : ""), fields.completed ? "circle-check" : "circle");
     toggle.setAttribute("aria-label", fields.completed ? "Mark pending" : "Mark complete");
     toggle.setAttribute("aria-pressed", String(Boolean(fields.completed)));
     const details = node("div", "task-details");
     details.append(node("strong", "", fields.title));
-    if (fields.description) details.append(node("p", "", fields.description));
-    const metadata = node("div", "task-meta");
-    metadata.append(node("span", "task-priority priority-" + (fields.priority || "medium").toLowerCase(), fields.priority || "Medium"));
     const project = projectNames().get(fields.project_id);
-    if (project) metadata.append(node("span", "task-project", project));
-    if (fields.due_date) metadata.append(node("span", "task-due", preferencesDate(fields.due_date)));
-    details.append(metadata);
-    row.append(toggle, details, actions(record));
-    return row;
+    if (project) { const label = node("p", "task-project-name", project); const icon = node("i"); icon.dataset.lucide = "folder"; label.prepend(icon); details.append(label); }
+    if (fields.description) details.append(node("p", "", fields.description));
+    const meta = node("div", "task-meta");
+    meta.append(node("span", "priority-badge priority-" + (fields.priority || "Medium").toLowerCase(), fields.priority || "Medium"));
+    if (fields.due_date) {
+        const due = node("span", "task-due-date", preferencesDate(fields.due_date));
+        const icon = node("i"); icon.dataset.lucide = "calendar"; due.prepend(icon); meta.append(due);
+        if (!fields.completed) {
+            const days = (Date.parse(fields.due_date) - Date.parse(today())) / 86400000;
+            if (days < 0) meta.append(node("span", "deadline-badge overdue", "Overdue"));
+            else if (days === 0) meta.append(node("span", "deadline-badge due-today", "Due today"));
+            else if (days <= 7) meta.append(node("span", "deadline-badge upcoming", "Upcoming"));
+        }
+    }
+    meta.append(button("Edit", () => editor("task", record), "edit-task-button", "pencil"), button("Delete", () => remove(record), "delete-task-button", "trash-2"));
+    details.append(meta); main.append(toggle, details); row.append(main); return row;
 }
 
 function taskList(tasks) {
@@ -261,7 +268,8 @@ function overviewPage() {
     const welcome = node("div");
     const title = node("h1");
     title.append("A little progress", node("br"), "goes a long way.");
-    welcome.append(node("p", "welcome-greeting", "Welcome back."), node("p", "eyebrow", "YOUR PERSONAL WORKSPACE"),
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: workspaceZone(preferences()), hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+    welcome.append(node("p", "welcome-greeting", hour >= 5 && hour < 12 ? "Good Morning." : hour >= 12 && hour < 17 ? "Good Afternoon." : hour >= 17 && hour < 21 ? "Good Evening." : "Good Night."), node("p", "eyebrow", "YOUR PERSONAL WORKSPACE"),
         title, node("p", "welcome-subtitle", "A clearer space for everything you want to accomplish."));
     const day = node("div", "date-card");
     day.append(node("span", "", "TODAY"), node("strong", "", preferencesDate(today())), node("small", "", "Make today count."));
@@ -288,17 +296,21 @@ function overviewPage() {
             progress.max = 100;
             progress.value = stats.progress;
             progress.setAttribute("aria-label", "Task completion");
-            card.append(progress, node("p", "progress-percentage", stats.progress + "% completed"));
+            card.append(progress, node("p", "progress-percentage", stats.progress + "% completed"), node("p", "progress-message", stats.progress === 100 ? "Everything is accomplished. Beautiful work." : stats.progress >= 75 ? "You're almost there." : stats.progress >= 50 ? "You're halfway there. Keep going." : stats.progress >= 25 ? "You're getting into the rhythm." : "Every accomplishment starts somewhere."));
         }
+        if (completion && !stats.total) card.append(node("p", "progress-message", "Create your first task to start tracking your progress."));
         cards.append(card);
     }
-    const { section, header } = panel("Today's focus", "Your next tasks");
+    const dated = records("task").filter(r => !r.fields.completed && r.fields.due_date && r.fields.due_date >= today()).sort((a,b) => a.fields.due_date.localeCompare(b.fields.due_date));
+    const dueToday = dated.filter(r => r.fields.due_date === today());
+    const focus = (dueToday.length ? dueToday : dated).slice(0,3);
+    const { section, header } = panel("Today's focus");
     section.classList.add("tasks-panel");
-    const controls = node("div", "daymark-actions");
-    controls.append(button("New task", () => editor("task"), "top-button", "plus"), link("See all", "tasks"));
-    header.append(controls);
-    section.append(taskList(stats.focus));
-    const quick = panel("Quick access").section;
+    header.firstElementChild.prepend(node("p", "eyebrow", focus.length && !dueToday.length ? "COMING UP" : "STAY ON TRACK"));
+    const see = node("a", "tasks-see-all", "See all"); see.href = "#tasks"; const arrow = node("i"); arrow.dataset.lucide = "arrow-right"; see.append(arrow); header.append(see);
+    if (focus.length) { const list = taskList(focus); list.classList.add("dashboard-focus-list"); section.append(list); }
+    else { const state = node("div", "empty-state dashboard-focus-empty"); const box = node("div", "empty-icon"); const icon = node("i"); icon.dataset.lucide = "calendar-check"; box.append(icon); const all = node("a", "primary-button", "View all tasks"); all.href = "#tasks"; state.append(box, node("h3", "", "You're all clear for now."), node("p", "", "No pending tasks are due today or coming up. You can review your full task list anytime."), all); section.append(state); }
+    const quickPanel = panel("Quick access"); const quick = quickPanel.section; quick.classList.add("side-panel"); quickPanel.header.firstElementChild.prepend(node("p", "eyebrow", "YOUR SPACE"));
     const quickActions = node("div", "quick-links");
     for (const [text, detail, route, iconName] of [
         ["Plan your week", "See what's ahead", "calendar", "calendar-range"],
@@ -316,10 +328,12 @@ function overviewPage() {
         anchor.append(iconBox, copy, node("span", "arrow", "→"));
         quickActions.append(anchor);
     }
-    quick.append(quickActions);
+    const quote = node("div", "quote-card"); quote.append(node("span", "", "A GENTLE REMINDER"), node("p", "", "You don't have to do everything. Just start with something."));
+    quick.append(quickActions, quote);
     const grid = node("div", "content-grid");
     grid.append(section, quick);
-    view.append(hero, cards, grid);
+    const footer = node("footer", "footer", "Made for a more intentional life."); footer.append(node("span", "", "Daymark © 2026"));
+    view.append(hero, cards, grid, footer);
 }
 
 function tasksPage() {
@@ -505,6 +519,8 @@ function render() {
         if (nav.dataset.route === route) nav.setAttribute("aria-current", "page");
         else nav.removeAttribute("aria-current");
     }
+    byId("overview-new-task")?.remove();
+    if (route === "overview") { const add = button("New task", () => editor("task"), "top-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
     view.replaceChildren();
     pages[route]();
     window.lucide?.createIcons();
