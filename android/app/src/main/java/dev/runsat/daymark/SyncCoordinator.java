@@ -149,13 +149,20 @@ final class SyncCoordinator {
     }
 
     boolean run(int attempt) throws Exception {
+        return run(attempt, false);
+    }
+
+    boolean run(int attempt, boolean manual) throws Exception {
         if (!RUNNER.tryLock()) return false;
         try {
             boolean revocationsPending = revokeOldSessions();
             OfflineStore.Session session = store.transaction(store::current);
             if (session.account == null) return !revocationsPending;
             long retryAt = store.transaction(db -> workspace.state(db, session.account).optLong("retry_at"));
-            if (retryAt > System.currentTimeMillis()) return false;
+            long serverRetryAt = store.transaction(db ->
+                workspace.state(db, session.account).optLong("server_retry_at", retryAt));
+            long now = System.currentTimeMillis();
+            if (serverRetryAt > now || (!manual && retryAt > now)) return false;
             status(session, "syncing", 0);
             try {
                 if (!pull(session)) return false;
@@ -190,12 +197,30 @@ final class SyncCoordinator {
             } catch (SessionChanged ignored) {
                 return true;
             } catch (IOException network) {
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("DaymarkSync", network instanceof MobileClient.Failure
+                        ? "HTTP status: " + ((MobileClient.Failure) network).status
+                        : "Transport failure: " + network.getClass().getSimpleName());
+                }
                 long retryAfter = network instanceof MobileClient.Failure ? ((MobileClient.Failure) network).retryMillis : 0;
+                if (network instanceof MobileClient.Failure && ((MobileClient.Failure) network).status == 429 && retryAfter == 0) retryAfter = 60_000L;
+                final long serverDelay = retryAfter;
                 long backoff = Math.min(30 * 60_000L, 10_000L << Math.min(attempt, 8));
                 long jitter = ThreadLocalRandom.current().nextLong(1_000L, 5_000L);
-                status(session, "error", System.currentTimeMillis() + Math.max(retryAfter, backoff + jitter));
+                long failedAt = System.currentTimeMillis();
+                store.transaction(db -> {
+                    if (store.active(db, session)) {
+                        workspace.syncStatus(db, session, "error",
+                            failedAt + Math.max(serverDelay, backoff + jitter),
+                            serverDelay > 0 ? failedAt + serverDelay : 0);
+                    }
+                    return null;
+                });
                 return false;
             } catch (Exception error) {
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w("DaymarkSync", "Sync failure: " + error.getClass().getSimpleName());
+                }
                 status(session, "error", 0);
                 return true;
             }

@@ -101,6 +101,7 @@ final class OfflineWorkspace {
             JSONObject status = new JSONObject().put("ready", internal.optBoolean("ready"))
                 .put("status", internal.optString("status", "")).put("last_sync", internal.optLong("last_sync"));
             return snapshot.put("records", visible).put("sync", status)
+                .put("account_profile", internal.optJSONObject("account_profile"))
                 .put("pending", queue.length()).put("conflicts", errors);
         });
     }
@@ -123,6 +124,11 @@ final class OfflineWorkspace {
             JSONObject record = view.get(kind + ":" + entityId);
             if (!create && !live(record)) throw new IllegalStateException("This record is no longer available");
             JSONObject basis = create ? newRecordDefaults(kind) : record.getJSONObject("fields");
+            if (create) {
+                java.text.SimpleDateFormat clock = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+                clock.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                basis.put("created_at", clock.format(new java.util.Date()));
+            }
             if (!create && (renderedFields == null || !equalFields(renderedFields, basis,
                 "delete".equals(action) ? basis : patch))) {
                 throw new IllegalStateException("This record changed while you were editing. Review the latest values.");
@@ -272,6 +278,7 @@ final class OfflineWorkspace {
     void bootstrapPage(SQLiteDatabase db, OfflineStore.Session session, JSONObject reply, boolean first) throws Exception {
         JSONObject state = state(db, session.account);
         if (first) store.clear(db, session.account, "stage");
+        if (reply.optJSONObject("account_profile") != null) state.put("account_profile", reply.getJSONObject("account_profile"));
         JSONArray records = reply.getJSONArray("records");
         for (int i = 0; i < records.length(); i++) {
             applyRecord(db, session.account, "stage", records.getJSONObject(i));
@@ -304,6 +311,7 @@ final class OfflineWorkspace {
     void changes(SQLiteDatabase db, OfflineStore.Session session, JSONObject reply) throws Exception {
         String user = session.account;
         JSONObject state = state(db, user);
+        if (reply.optJSONObject("account_profile") != null) state.put("account_profile", reply.getJSONObject("account_profile"));
         long expected = state.getLong("position");
         String destination = state.optBoolean("catchup") ? "stage" : "base";
         JSONArray entries = reply.getJSONArray("changes");
@@ -353,8 +361,13 @@ final class OfflineWorkspace {
     }
 
     void syncStatus(SQLiteDatabase db, OfflineStore.Session session, String status, long retryAt) throws Exception {
+        syncStatus(db, session, status, retryAt, 0);
+    }
+
+    void syncStatus(SQLiteDatabase db, OfflineStore.Session session, String status, long retryAt, long serverRetryAt) throws Exception {
         JSONObject state = state(db, session.account);
-        state.put("status", status).put("retry_at", retryAt);
+        state.put("status", status).put("retry_at", retryAt)
+            .put("server_retry_at", serverRetryAt);
         if ("synchronized".equals(status)) state.put("last_sync", System.currentTimeMillis());
         saveState(db, session.account, state);
     }

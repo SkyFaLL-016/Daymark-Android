@@ -45,7 +45,7 @@ test("synchronization indicators distinguish connectivity and unresolved work", 
     assert.equal(changeSummary({ online: true }), "Online");
     assert.equal(changeSummary({ online: true, sync: { status: "syncing" } }), "Syncing");
     assert.equal(changeSummary({ online: true, sync: { status: "synchronized" }, pending: 0 }), "Synchronized");
-    assert.equal(changeSummary({ online: true, sync: { status: "synchronized" }, pending: 1 }), "Online");
+    assert.equal(changeSummary({ online: true, sync: { status: "synchronized" }, pending: 1 }), "Pending sync");
     assert.equal(changeSummary({ online: true, conflicts: [{}] }), "Synchronization error");
 });
 
@@ -62,4 +62,10 @@ test("the workspace boots from packaged assets with a network-denying CSP", asyn
     assert.equal(config.server.url, undefined);
     assert.equal(config.appId, "dev.runsat.daymark");
     assert.equal(config.android.webContentsDebuggingEnabled, false);
+});
+
+test("creation dates sort chronologically in both directions", () => {
+    const tasks = [task("new", {created_at:"2026-12-05T12:00:00.123Z"}), task("old", {created_at:"2026-12-04T12:00:00Z"}), task("middle", {created_at:"2026-12-05T12:00:00Z"})];
+    assert.deepEqual(taskView(tasks,{sort:"recent"}).map(t=>t.fields.title),["new","middle","old"]);
+    assert.deepEqual(taskView(tasks,{sort:"oldest"}).map(t=>t.fields.title),["old","middle","new"]);
 });

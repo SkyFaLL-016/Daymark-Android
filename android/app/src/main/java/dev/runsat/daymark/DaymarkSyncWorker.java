@@ -24,10 +24,25 @@ public final class DaymarkSyncWorker extends Worker {
     }
 
     static void schedule(Context context) {
-        WorkManager manager = WorkManager.getInstance(context);
-        manager.enqueueUniqueWork("daymark-sync", ExistingWorkPolicy.KEEP,
-            new OneTimeWorkRequest.Builder(DaymarkSyncWorker.class).setConstraints(CONNECTED)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS).build());
+        WorkManager.getInstance(context).enqueue(
+            new OneTimeWorkRequest.Builder(DaymarkSyncWorker.class)
+                .setConstraints(CONNECTED)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+                .build());
+    }
+
+    static void reconnect(Context context) {
+        schedule(context);
+    }
+
+    static void retryNow(Context context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "daymark-sync-manual", ExistingWorkPolicy.KEEP,
+            new OneTimeWorkRequest.Builder(DaymarkSyncWorker.class)
+                .setConstraints(CONNECTED)
+                .setInputData(new androidx.work.Data.Builder()
+                    .putBoolean("manual", true).build())
+                .build());
     }
 
     static void start(Context context) {
@@ -41,7 +56,7 @@ public final class DaymarkSyncWorker extends Worker {
     public Result doWork() {
         try {
             OfflineStore store = OfflineStore.get(getApplicationContext());
-            return new SyncCoordinator(store).run(getRunAttemptCount()) ? Result.success() : Result.retry();
+            return new SyncCoordinator(store).run(getRunAttemptCount(), getInputData().getBoolean("manual", false) && getRunAttemptCount() == 0) ? Result.success() : Result.retry();
         } catch (Exception fault) {
             return Result.failure();
         }

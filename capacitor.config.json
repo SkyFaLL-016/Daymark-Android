@@ -12,6 +12,7 @@
   "backgroundColor": "#242522",
   "allowMixedContent": false,
   "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "none",
   "useLegacyBridge": false
 },
   "plugins": {

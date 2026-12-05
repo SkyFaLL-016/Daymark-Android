@@ -44,6 +44,8 @@
                 <a class="nav-link" href="#notes" data-route="notes" aria-label="Notes"><i data-lucide="notebook-pen"></i> Notes</a>
             </nav>
             <div class="sidebar-bottom">
+                <button type="button" class="secondary-button" id="sync-status" aria-live="polite"></button>
+
                 <div class="sidebar-label">PERSONAL</div>
                 <a class="nav-link" href="#settings" data-route="settings" aria-label="Settings"><i data-lucide="settings-2"></i> Settings</a>
                 <button type="button" class="nav-link logout-link" id="sign-out"><i data-lucide="log-out"></i> Log out</button>
@@ -53,7 +55,6 @@
         <main class="main-content" id="main-content">
             <header class="topbar">
                 <div class="breadcrumb"><span class="breadcrumb-section">Workspace</span><span class="breadcrumb-separator">/</span><span class="breadcrumb-current" id="breadcrumb">Overview</span></div>
-                <button type="button" class="secondary-button" id="sync-status" aria-live="polite"></button>
             </header>
             <div id="notice" class="flash-message error" role="alert" hidden></div>
             <div id="view"></div>

@@ -1,4 +1,4 @@
-@font-face {
+﻿@font-face {
     font-family: "DM Sans";
     font-style: normal;
     font-weight: 100 1000;
@@ -167,3 +167,111 @@ button.daymark-task-toggle { margin-right: 10px; color: var(--accent); }
 .daymark-progress-98 { width: 98%; }
 .daymark-progress-99 { width: 99%; }
 .daymark-progress-100 { width: 100%; }
+
+/* Dashboard-only synchronization control. */
+#workspace #sync-status { width: auto; min-height: 32px; margin: 0; text-align: center; padding: 5px 10px; font-size: 12px; }
+#workspace .overview-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+#workspace .my-tasks-page .task-meta > span { font-weight: 400; }
+#workspace .notes-panel .panel-heading > div { flex: 1 1 0; min-width: 0; }
+#workspace .notes-panel .panel-heading > button { flex: 0 0 auto; }
+#workspace .notes-panel .panel-heading { flex-wrap: nowrap; }
+#workspace .calendar-day { text-align: center; }
+@media (min-width: 761px) { #workspace .calendar-day { text-align: left; } }
+@media (max-width: 760px) {
+  #workspace .topbar { flex-wrap: nowrap; }
+  #workspace .topbar > button { flex-shrink: 0; }
+  #workspace .breadcrumb { min-width: 0; }
+}
+@media (max-width: 340px) {
+  #workspace .topbar, #workspace .notes-panel .panel-heading { flex-wrap: wrap; }
+}
+
+/* Keep all scrolling inside the usable Android viewport. */
+html:has(body.native-android) { height: 100%; overflow: hidden; }
+body.native-android {
+  height: 100dvh; min-height: 0; overflow: hidden;
+  background: var(--sidebar);
+}
+body.native-android #workspace,
+body.native-android #entry {
+  height: 100%; min-height: 0; overflow-y: auto;
+  background: var(--background);
+  overscroll-behavior: contain;
+}
+@media (max-width: 760px) {
+  body.native-android #workspace { display: flex; flex-direction: column; overflow: hidden; }
+  body.native-android #workspace .mobile-header { position: relative; top: auto; flex: 0 0 auto; width: 100%; }
+  body.native-android #workspace > .main-content { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
+  body.native-android #workspace > .sidebar { height: auto; min-height: 0; }
+  body.native-android #workspace .sidebar > .navigation { flex-shrink: 0; }
+}
+
+/* Original calendar spacing and private profile email. */
+.profile-email-wrap { position: relative; }
+.profile-email-wrap input { width: 100%; padding-right: 76px !important; }
+.profile-email-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 6px 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.profile-email-toggle:disabled { opacity: .45; cursor: default; }
+
+/* Dashboard status sits below the toolbar divider, outside the toolbar. */
+#workspace .dashboard-sync-row { display: flex; justify-content: flex-end; align-items: center; margin: 8px 0 8px; }
+#workspace .dashboard-sync-row #sync-status { flex: 0 0 auto; max-width: 100%; }
+
+
+.daymark-retry-sync { margin-top: 12px; }
+
+/* Final audit: theme-aware controls */
+.daymark-logout-checkbox { display:flex; align-items:flex-start; gap:10px; margin:16px 0; }
+.daymark-logout-checkbox input[type="checkbox"] { flex:0 0 auto; width:18px; height:18px; margin:2px 0 0; }
+.daymark-logout-checkbox span { flex:1; }
+.daymark-date-trigger { width:100%; justify-content:space-between; }
+.daymark-date-picker { margin-top:8px; padding:10px; border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--text); }
+.daymark-date-picker[hidden] { display:none; }
+.daymark-picker-header { display:grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) auto; gap:4px; align-items:center; }
+.daymark-picker-header button { padding:5px 8px; min-width:0; }
+.daymark-picker-header input,.daymark-picker-header select { min-width:0; width:100%; padding:5px; }
+.daymark-picker-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin-top:10px; text-align:center; }
+.daymark-picker-grid span { font-size:10px; }
+.daymark-picker-day { min-height:34px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--text); font:inherit; }
+.daymark-picker-day.outside-month { opacity:.45; }
+.daymark-picker-day.is-today { border-color:var(--accent); }
+.daymark-picker-day[aria-pressed="true"] { background:var(--accent); color:var(--bg); }
+@media(max-width:760px) { #workspace .calendar-mobile-count { margin-top:6px; } .daymark-dialog .form-row:has(.daymark-date-picker) { grid-template-columns:1fr; } }
+
+/* Preserve original dashboard flow; status occupies existing top spacing. */
+#workspace #view { position:relative; }
+#workspace .dashboard-sync-row { position:absolute; top:6px; right:0; margin:0; z-index:1; }
+.daymark-logout-checkbox { display:flex; flex-wrap:nowrap; align-items:center; gap:10px; margin:16px 0; }
+.daymark-roller-row { display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:8px; }
+.daymark-roller-col { min-width:0; text-align:center; }
+.daymark-roller-col select { width:100%; height:150px; padding:4px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; }
+.daymark-roller-col option { padding:6px; text-align:center; }
+
+/* Compact date popup and targeted confirmation spacing. */
+.daymark-delete-confirmation > .danger-button { display:flex; width:fit-content; margin:20px 0 0 auto; }
+.daymark-logout-confirmation > .primary-button { margin-top:20px; }
+.daymark-dialog:has(.daymark-sync-confirmation) .panel-heading { border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:16px; }
+.daymark-date-picker { width:100%; min-width:0; box-sizing:border-box; padding:10px; }
+.daymark-picker-header { grid-template-columns:28px minmax(0,1fr) 68px 28px; }
+.daymark-picker-header select,.daymark-picker-header input { border:0; background:transparent; color:var(--text); font-size:14px; padding:4px; }
+.daymark-picker-header button { border:0; background:transparent; color:var(--accent); padding:0; }
+.daymark-picker-grid { gap:2px; }
+.daymark-picker-grid span { font-size:11px; font-weight:600; }
+.daymark-picker-day { min-height:34px; font-size:13px; }
+.daymark-picker-day[aria-pressed="true"] { background:transparent; border-color:var(--accent); color:var(--text); }
+.daymark-date-picker .daymark-actions { border-top:1px solid var(--border); margin-top:8px; padding-top:8px; display:flex; justify-content:flex-end; gap:8px; }
+
+/* Keep the drawer scrim out of Android system-bar safe areas. */
+@media (max-width: 760px) {
+  body.native-android .mobile-sidebar-backdrop { top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); }
+}
+
+.daymark-sync-divider {
+    width: 100%;
+    height: 0;
+    border-top: 1px solid var(--border);
+    margin: 0 0 16px;
+}
+/* Synchronization modal heading spacing */
+.daymark-dialog:has(.daymark-sync-divider) .panel-heading {
+    padding-top: 12px;
+}

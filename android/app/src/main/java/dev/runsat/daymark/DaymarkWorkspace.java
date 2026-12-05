@@ -178,16 +178,26 @@ public final class DaymarkWorkspace extends Plugin {
 
     @PluginMethod
     public void sync(PluginCall call) {
-        DaymarkSyncWorker.schedule(getContext());
+        if (call.getBoolean("manual", false)) {
+            DaymarkSyncWorker.retryNow(getContext());
+        } else {
+            DaymarkSyncWorker.reconnect(getContext());
+        }
         call.resolve();
     }
 
     @PluginMethod
     public void openHostedPage(PluginCall call) {
         String page = call.getString("page", "");
-        if (page.equals("settings")) {
+        if (page.equals("settings") || page.equals("change-password")) {
             run(call, (store, workspace) -> {
-                openBrowser(getActivity(), Uri.parse(new SyncCoordinator(store).accountSettingsUrl()));
+                String address = new SyncCoordinator(store).accountSettingsUrl() + (page.equals("change-password") ? "/password" : "");
+                java.util.concurrent.FutureTask<Void> launch = new java.util.concurrent.FutureTask<>(() -> {
+                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+                    return null;
+                });
+                getActivity().runOnUiThread(launch);
+                launch.get(15, java.util.concurrent.TimeUnit.SECONDS);
                 return null;
             });
             return;

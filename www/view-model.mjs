@@ -30,7 +30,7 @@ export function taskView(tasks, { filter = "all", search = "", sort = "recent", 
     const query = search.trim().toLocaleLowerCase();
     const due = (a, b) => (a.fields.due_date || "9999-12-31").localeCompare(b.fields.due_date || "9999-12-31");
     const priority = (a, b) => (priorities[b.fields.priority] || 0) - (priorities[a.fields.priority] || 0);
-    const added = (a, b) => (a.fields.created_at || "").localeCompare(b.fields.created_at || "");
+    const added = (a, b) => (Date.parse(a.fields.created_at) || 0) - (Date.parse(b.fields.created_at) || 0);
     const recent = (a, b) => added(b, a);
     const orders = {
         oldest: added, recent, "due-date": (a, b) => due(a, b) || priority(a, b) || recent(a, b),
@@ -40,7 +40,7 @@ export function taskView(tasks, { filter = "all", search = "", sort = "recent", 
         if (filter !== "all" && (filter === "completed") !== Boolean(fields.completed)) return false;
         const haystack = [fields.title, fields.description, fields.priority, projectNames.get(fields.project_id)].join(" ");
         return haystack.toLocaleLowerCase().includes(query);
-    }).sort((a, b) => Number(Boolean(a.fields.completed)) - Number(Boolean(b.fields.completed)) || orders[sort](a, b));
+    }).sort((a, b) => orders[sort](a, b));
 }
 
 export function dashboard(tasks) {
@@ -67,5 +67,5 @@ export function changeSummary(snapshot) {
     if (status === "syncing") return "Syncing";
     if (status === "error" || snapshot.conflicts?.length) return "Synchronization error";
     if (status === "synchronized" && snapshot.pending === 0) return "Synchronized";
-    return "Online";
+    return snapshot.pending ? "Pending sync" : "Online";
 }
