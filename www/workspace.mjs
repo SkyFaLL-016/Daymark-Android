@@ -110,7 +110,7 @@ function panel(title, description) {
 function pageHeading(title, detail, action) {
     const header = node("section", "welcome-section");
     const heading = node("div");
-    heading.append(node("p", "eyebrow", ({tasks:"YOUR TASK LIST", projects:"YOUR WORKSPACE", notes:"YOUR NOTES", calendar:"YOUR SCHEDULE", settings:"YOUR WORKSPACE"})[currentRoute()] || "YOUR WORKSPACE"), node("h1", "", title), node("p", "welcome-subtitle", detail));
+    heading.append(node("p", "eyebrow", ({tasks:"YOUR TASK LIST", projects:"YOUR WORKSPACE", notes:"YOUR NOTES", calendar:"YOUR SCHEDULE", settings:"YOUR PREFERENCES"})[currentRoute()] || "YOUR WORKSPACE"), node("h1", "", title), node("p", "welcome-subtitle", detail));
     header.append(heading);
     if (action) header.append(action);
     view.append(header);
@@ -339,7 +339,7 @@ function overviewPage() {
     quick.append(quickActions, quote);
     const grid = node("div", "content-grid");
     grid.append(section, quick);
-    const footer = node("footer", "footer", "Made for a more intentional life."); footer.append(node("span", "", "Daymark © 2026"));
+    const footer = workspaceFooter();
     view.append(hero, cards, grid, footer);
 }
 
@@ -368,11 +368,11 @@ function tasksPage() {
             details.append(node("h3", "", f.title));
             if (f.description) details.append(node("p", "", f.description));
             const meta = node("div", "task-meta");
-            meta.append(node("span", "priority-badge priority-" + (f.priority || "Medium").toLowerCase(), f.priority || "Medium"));
+            meta.append(node("span", "priority-badge priority-" + (f.priority || "Medium").toLowerCase(), (f.priority || "Medium") + " priority"));
             if (f.due_date) meta.append(node("span", "", "Due " + preferencesDate(f.due_date)));
             const project = projectNames().get(f.project_id);
             if (project) meta.append(node("span", "", project));
-            details.append(meta); row.append(toggle, details, actions(record)); list.append(row);
+            details.append(meta); const controls = actions(record); for (const control of controls.querySelectorAll("button")) { control.setAttribute("aria-label",control.textContent); for (const child of [...control.childNodes]) if (child.nodeType === 3) child.remove(); } row.append(toggle, details, controls); list.append(row);
         }
         if (!list.children.length) list.append(empty("No tasks to display."));
         result.replaceChildren(list); window.lucide?.createIcons();
@@ -505,51 +505,76 @@ function calendarPage() {
 }
 
 function settingsPage() {
-    pageHeading("Settings.", "Personalize your workspace.");
+    pageHeading("Settings.", "Make Daymark feel more like your own.");
     const record = records("preferences")[0];
     if (!record) return;
-    const fields = record.fields;
-    const generation = snapshot.generation;
-    const { section } = panel("Workspace preferences");
-    const form = node("form", "task-form");
-    const grid = node("div", "daymark-settings-grid");
-    textField(grid, "full_name", "Full name", fields.full_name, 100).required = true;
-    textField(grid, "timezone", "Time zone", fields.timezone, 64).required = true;
-    field(grid, "timezone_mode", "Time zone setting", select({ auto: "Automatic", manual: "Manual" }, fields.timezone_mode));
-    field(grid, "date_format", "Date format", select({ long: "Long", dmy: "DD/MM/YYYY", mdy: "MM/DD/YYYY", iso: "YYYY-MM-DD" }, fields.date_format));
-    field(grid, "week_start", "Week starts on", select({ sunday: "Sunday", monday: "Monday", saturday: "Saturday" }, fields.week_start));
-    field(grid, "theme", "Theme", select(themeNames, fields.theme));
-    field(grid, "density", "Interface density", select({ comfortable: "Comfortable", default: "Default", compact: "Compact" }, fields.density));
-    const submit = node("button", "primary-button", "Save preferences");
-    submit.type = "submit";
-    form.append(grid, submit);
-    form.addEventListener("input", () => { settingsDirty = true; });
-    form.addEventListener("submit", (event) => {
-        event.preventDefault();
-        run(async () => {
-            const formValues = Object.fromEntries(new FormData(form));
-            if (formValues.timezone_mode === "auto") formValues.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-            new Intl.DateTimeFormat("en", { timeZone: formValues.timezone });
-            const patch = Object.fromEntries(Object.entries(formValues).filter(([key, value]) => fields[key] !== value));
-            if (Object.keys(patch).length) await save("preferences", record.id, "edit", patch, fields, generation);
-            settingsDirty = false;
-            render();
-        });
-    });
-    section.append(form);
-    const account = panel("Account security and support").section;
-    const controls = node("div", "daymark-actions");
-    for (const [label, page] of [["Password and account deletion", "settings"], ["Privacy", "privacy"], ["Terms", "terms"], ["Contact", "contact"]]) {
-        controls.append(button(label, () => run(() => native.openHostedPage({ page }))));
+    const fields = record.fields, generation = snapshot.generation;
+    const layout = node("section", "settings-layout");
+    function section(title, description, iconName) {
+        const panel = node("div", "panel settings-panel"), heading = node("div", "settings-section-heading"), box = node("div", "settings-section-icon"), icon = node("i"), copy = node("div");
+        icon.dataset.lucide = iconName; box.append(icon); copy.append(node("h2", "", title), node("p", "", description)); heading.append(box, copy); panel.append(heading); layout.append(panel); return panel;
     }
-    account.append(controls);
-    const layout = node("div", "daymark-settings-layout");
-    layout.append(section, account);
+    function form(parent, classes, label, build, modal = false) {
+        const f = node("form", classes); build(f);
+        const submit = node("button", "primary-button", label); submit.type = "submit";
+        if (modal) { const actions = node("div", "modal-actions"); actions.append(submit); f.append(actions); } else f.append(submit);
+        f.addEventListener("input", () => { settingsDirty = true; });
+        f.addEventListener("submit", async event => {
+            event.preventDefault(); submit.disabled = true;
+            try { await run(async () => {
+                const values = Object.fromEntries(new FormData(f));
+                if (values.timezone_mode === "auto") values.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+                if (values.timezone) new Intl.DateTimeFormat("en", {timeZone: values.timezone});
+                const patch = Object.fromEntries(Object.entries(values).filter(([key,value]) => fields[key] !== value));
+                if (Object.keys(patch).length) await save("preferences", record.id, "edit", patch, fields, generation);
+                settingsDirty = false; render();
+            }); } finally { submit.disabled = false; }
+        }); parent.append(f); return f;
+    }
+    function option(parent, title, description) {
+        const row = node("div", "settings-option"), copy = node("div"); copy.append(node("strong", "", title), node("p", "", description)); row.append(copy); parent.append(row); return row;
+    }
+    const profile = section("Personal profile", "Manage your personal workspace identity.", "user-round");
+    const card = node("div", "profile-settings-card"), info = node("div", "profile-settings-info");
+    info.append(node("strong", "", fields.full_name), node("span", "", "Personal account"));
+    card.append(node("div", "avatar settings-avatar", fields.full_name?.slice(0,1).toUpperCase() || "D"), info); profile.append(card);
+    form(profile, "task-form", "Save changes", f => { const name = textField(f,"full_name","Full name",fields.full_name,100); name.required = true; name.minLength = 2; }, true);
+    profile.append(button("View email and account details", () => run(() => native.openHostedPage({page:"settings"}))));
+    const prefs = section("Preferences", "Customize how information appears in Daymark.", "sliders-horizontal"), options = node("div", "settings-options"); prefs.append(options);
+    form(options,"task-form timezone-form","Save date preferences", f => {
+        field(f,"date_format","Date format",select({long:"27 November 2026",dmy:"27/11/2026",mdy:"11/27/2026",iso:"2026-11-27"},fields.date_format));
+        field(f,"week_start","Week starts on",select({sunday:"Sunday",monday:"Monday",saturday:"Saturday"},fields.week_start));
+    });
+    option(options,"Time zone","Set the time zone used for your workspace.");
+    form(options,"timezone-form task-form","Save time zone", f => {
+        field(f,"timezone_mode","Time zone mode",select({auto:"Automatic (device)",manual:"Manual"},fields.timezone_mode));
+        const zones = [...new Set([fields.timezone,"UTC",Intl.DateTimeFormat().resolvedOptions().timeZone,...(Intl.supportedValuesOf?.("timeZone") || [])].filter(Boolean))].sort();
+        field(f,"timezone","Time zone",select(Object.fromEntries(zones.map(z=>[z,z.replaceAll("_"," ")])),fields.timezone)).required = true;
+    });
+    const appearance = section("Appearance","Personalize the look and feel of your workspace.","palette"), appearanceOptions = node("div","settings-options"); appearance.append(appearanceOptions);
+    function appearanceForm(title, description, classes, key, choices, label) {
+        const row = option(appearanceOptions,title,description);
+        form(row,classes,label,f=>{ const input=select(choices,fields[key]); input.name=key; input.setAttribute("aria-label",title); f.append(input); });
+    }
+    appearanceForm("Color theme","Choose the visual theme for Daymark.","theme-settings-form","theme",themeNames,"Apply theme");
+    appearanceForm("Interface density","Customize the spacing throughout your workspace.","density-settings-form","density",{comfortable:"Comfortable",default:"Default",compact:"Compact"},"Apply");
+    const security=section("Account & security","Manage your account and keep your workspace secure.","shield-check"), securityOptions=node("div","settings-options"); security.append(securityOptions);
+    const hosted=()=>run(()=>native.openHostedPage({page:"settings"}));
+    option(securityOptions,"Change password","Update your account password.").append(button("Change password",hosted,"primary-button"));
+    option(securityOptions,"Password recovery","Recover access to your account.").append(button("Manage",()=>run(()=>native.openHostedPage({page:"forgot-password"}))));
+    option(securityOptions,"Delete account","Permanently delete your account and workspace.").append(button("Delete account",hosted,"danger-button danger-outline"));
     view.append(layout);
 }
 
 const pages = { overview: overviewPage, tasks: tasksPage, projects: projectsPage, notes: notesPage, calendar: calendarPage, settings: settingsPage };
 
+function workspaceFooter() {
+    const footer = node("footer", "footer global-footer"), brand = node("div", "global-footer-brand"), links = node("nav", "global-footer-links");
+    brand.append(node("span", "", "Made for a more intentional life."), node("span", "", "Daymark © 2026"));
+    links.setAttribute("aria-label", "Legal and support");
+    for (const [label,page] of [["Privacy","privacy"],["Terms","terms"],["Contact & Feedback","contact"]]) { const a=node("a","",label); a.href="#"; a.addEventListener("click",e=>{e.preventDefault();run(()=>native.openHostedPage({page}));}); links.append(a); }
+    footer.append(brand,links); return footer;
+}
 function render() {
     const route = currentRoute();
     document.title = routes[route] + " — Daymark";
@@ -563,7 +588,7 @@ function render() {
     if (["overview", "tasks", "projects"].includes(route)) { const add = button(route === "projects" ? "New project" : route === "tasks" ? "Add task" : "New task", () => editor(route === "projects" ? "project" : "task"), route === "tasks" ? "primary-button" : "top-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
     view.replaceChildren();
     pages[route]();
-    if (route !== "overview") { const footer = node("footer", "footer"); footer.append(node("span", "", "Made for a more intentional life."), node("span", "", "Daymark © 2026")); view.append(footer); }
+    if (route !== "overview") view.append(workspaceFooter());
     window.lucide?.createIcons();
 }
 
