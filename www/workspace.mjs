@@ -294,9 +294,14 @@ function overviewPage() {
         if (completion && stats.total) number.append(node("span", "", " / " + stats.total));
         card.append(header, number, node("p", "", completion && !stats.total ? "No tasks yet" : detail));
         if (completion && stats.total) {
-            const progress = node("progress", "daymark-progress");
-            progress.max = 100;
-            progress.value = stats.progress;
+            const progress = node("div", "progress-track");
+            progress.setAttribute("role", "progressbar");
+            progress.setAttribute("aria-valuemin", "0");
+            progress.setAttribute("aria-valuemax", "100");
+            progress.setAttribute("aria-valuenow", String(stats.progress));
+            const fill = node("div", "progress-fill");
+            fill.style.width = Math.max(0, Math.min(100, stats.progress)) + "%";
+            progress.append(fill);
             progress.setAttribute("aria-label", "Task completion");
             card.append(progress, node("p", "progress-percentage", stats.progress + "% completed"), node("p", "progress-message", stats.progress === 100 ? "Everything is accomplished. Beautiful work." : stats.progress >= 75 ? "You're almost there." : stats.progress >= 50 ? "You're halfway there. Keep going." : stats.progress >= 25 ? "You're getting into the rhythm." : "Every accomplishment starts somewhere."));
         }
@@ -363,7 +368,7 @@ function tasksPage() {
             details.append(node("h3", "", f.title));
             if (f.description) details.append(node("p", "", f.description));
             const meta = node("div", "task-meta");
-            meta.append(node("span", "", (f.priority || "Medium") + " priority"));
+            meta.append(node("span", "priority-badge priority-" + (f.priority || "Medium").toLowerCase(), f.priority || "Medium"));
             if (f.due_date) meta.append(node("span", "", "Due " + preferencesDate(f.due_date)));
             const project = projectNames().get(f.project_id);
             if (project) meta.append(node("span", "", project));
@@ -538,7 +543,9 @@ function settingsPage() {
         controls.append(button(label, () => run(() => native.openHostedPage({ page }))));
     }
     account.append(controls);
-    view.append(section, account);
+    const layout = node("div", "daymark-settings-layout");
+    layout.append(section, account);
+    view.append(layout);
 }
 
 const pages = { overview: overviewPage, tasks: tasksPage, projects: projectsPage, notes: notesPage, calendar: calendarPage, settings: settingsPage };
@@ -607,7 +614,10 @@ function displayWorkspace() {
     document.body.dataset.density = values.density || "default";
     byId("account-name").textContent = values.full_name || "";
     byId("account-initial").textContent = values.full_name?.slice(0, 1).toUpperCase() || "D";
-    byId("sync-status").textContent = changeSummary(snapshot) + (snapshot.pending ? " · " + snapshot.pending : "");
+    const syncLabel = changeSummary(snapshot);
+    const syncButton = byId("sync-status");
+    syncButton.textContent = (syncLabel === "Synchronization error" ? "Sync error" : syncLabel) + (snapshot.pending ? " · " + snapshot.pending : "");
+    syncButton.setAttribute("aria-label", syncLabel + (snapshot.pending ? ", " + snapshot.pending + " pending" : ""));
     const colors = getComputedStyle(document.body);
     bars?.setColors({ statusBar: colors.getPropertyValue("--background").trim() || "#242522",
         navigationBar: colors.getPropertyValue("--sidebar").trim() || "#1D1E1B" }).catch(() => {});

@@ -39,3 +39,25 @@ button.daymark-task-toggle { margin-right: 10px; color: var(--accent); }
 .daymark-progress { width: 100%; height: 8px; border: 0; border-radius: 12px; accent-color: var(--accent); }
 #sync-status { text-align: left; white-space: normal; min-height: 36px; }
 .daymark-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 14px; }
+
+/* Native workspace visual corrections */
+.daymark-calendar button.calendar-day { appearance: none; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; font: inherit; cursor: pointer; }
+.daymark-calendar button.calendar-day.is-today { background: var(--accent-muted); }
+.daymark-calendar button.calendar-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.my-tasks-page .task-meta .priority-low { color: #A8BDAA; background: rgba(115,155,120,.13); }
+.my-tasks-page .task-meta .priority-medium { color: #D0B98E; background: rgba(197,173,134,.13); }
+.my-tasks-page .task-meta .priority-high { color: #D5A09A; background: rgba(190,100,90,.13); }
+body[data-theme="ivory"] .task-meta .priority-low { color: #365d3c; }
+body[data-theme="ivory"] .task-meta .priority-medium { color: #785719; }
+body[data-theme="ivory"] .task-meta .priority-high { color: #923d35; }
+.daymark-settings-layout { display: grid; gap: 18px; }
+#sync-status { font-size: 11px; padding: 7px 10px; min-height: 34px; }
+.daymark-dialog #dialog-close { min-width: 40px; min-height: 40px; padding: 0; font-size: 22px; }
+.daymark-dialog input[type="checkbox"] { accent-color: var(--accent); }
+.daymark-entry { min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 760px) {
+  body.native-android .mobile-header { top: env(safe-area-inset-top, 0px); }
+  body.native-android .app-layout > .sidebar { top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); height: auto; }
+  body.native-android .main-content { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .my-tasks-page .task-actions button { display: inline-flex; align-items: center; gap: 4px; }
+}
