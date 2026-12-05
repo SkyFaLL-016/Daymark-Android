@@ -122,9 +122,12 @@ function empty(text) {
     return state;
 }
 
-function openDialog(title, body) {
+function openDialog(title, body, eyebrow = "YOUR WORKSPACE", subtitle = "") {
     if (dialog.open) dialog.close();
     byId("dialog-title").textContent = title;
+    byId("dialog-eyebrow").textContent = eyebrow;
+    byId("dialog-subtitle").textContent = subtitle;
+    byId("dialog-subtitle").hidden = !subtitle;
     content.replaceChildren(body);
     notice("", true);
     dialog.showModal();
@@ -171,15 +174,22 @@ function editor(kind, record, defaults = {}) {
     const values = { ...defaults, ...record?.fields };
     const generation = snapshot.generation;
     const title = kind === "project" ? "name" : "title";
-    textField(form, title, kind === "project" ? "Project name" : "Title", values[title], kind === "project" ? 100 : 150).required = true;
+    const nameInput = textField(form, title, kind === "project" ? "Project name" : kind === "task" ? "Task title" : "Title", values[title], kind === "project" ? 100 : 150);
+    nameInput.required = true;
+    nameInput.placeholder = {task:"What needs to get done?",project:"What are you working towards?",note:"Give your note a title"}[kind];
     const body = kind === "note" ? "content" : "description";
-    textField(form, body, kind === "note" ? "Note text" : "Description", values[body], null, "textarea");
+    const description = textField(form, body, kind === "note" ? "Content" : "Description (Optional)", values[body], null, "textarea");
+    description.rows = kind === "note" ? 7 : 3;
+    description.placeholder = {task:"Add a little more detail...",project:"Describe what this project is about...",note:"Write your thoughts here..."}[kind];
     if (kind === "task") {
-        field(form, "priority", "Priority", select({ Low: "Low", Medium: "Medium", High: "High" }, values.priority || "Medium"));
-        textField(form, "due_date", "Due date", values.due_date, null, "date");
-        field(form, "project_id", "Project", select({ "": "No project", ...Object.fromEntries(projectNames()) }, values.project_id || ""));
+        field(form, "project_id", "Project (Optional)", select({ "": "No project", ...Object.fromEntries(projectNames()) }, values.project_id || ""));
+        const row = node("div", "form-row");
+        field(row, "priority", "Priority", select({ Low: "Low", Medium: "Medium", High: "High" }, values.priority || "Medium"));
+        textField(row, "due_date", "Due date (Optional)", values.due_date, null, "date");
+        form.append(row);
     }
-    const submit = node("button", "primary-button", record ? "Save changes" : "Create " + kind);
+    const submit = node("button", "primary-button", record ? "Save changes" : kind === "note" ? "Save Note" : "Create " + kind);
+    if (!record && kind !== "note") { const icon = node("i"); icon.dataset.lucide = "plus"; submit.prepend(icon); }
     submit.type = "submit";
     const modalActions = node("div", "modal-actions");
     modalActions.append(button("Cancel", () => dialog.close()), submit);
@@ -204,7 +214,7 @@ function editor(kind, record, defaults = {}) {
             submit.disabled = false;
         }
     });
-    openDialog((record ? "Edit " : "New ") + kinds[kind].toLowerCase(), form);
+    openDialog((record ? "Edit " : "New ") + (kind === "note" ? "Note" : kind), form, kind === "task" ? "MAKE IT HAPPEN" : "YOUR WORKSPACE", record ? "Update your saved information." : {task:"Add something meaningful to your day.",project:"Give your bigger goals a dedicated space.",note:"Capture an idea or save something important."}[kind]);
 }
 
 function remove(record) {
@@ -300,7 +310,7 @@ function overviewPage() {
             progress.setAttribute("aria-valuemax", "100");
             progress.setAttribute("aria-valuenow", String(stats.progress));
             const fill = node("div", "progress-fill");
-            fill.style.width = Math.max(0, Math.min(100, stats.progress)) + "%";
+            fill.classList.add("daymark-progress-" + Math.max(0, Math.min(100, stats.progress)));
             progress.append(fill);
             progress.setAttribute("aria-label", "Task completion");
             card.append(progress, node("p", "progress-percentage", stats.progress + "% completed"), node("p", "progress-message", stats.progress === 100 ? "Everything is accomplished. Beautiful work." : stats.progress >= 75 ? "You're almost there." : stats.progress >= 50 ? "You're halfway there. Keep going." : stats.progress >= 25 ? "You're getting into the rhythm." : "Every accomplishment starts somewhere."));
@@ -363,13 +373,14 @@ function tasksPage() {
             const f = record.fields;
             const row = node("div", "task-item" + (f.completed ? " completed" : ""));
             const toggle = button("", () => run(() => save("task", record.id, "edit", {completed: !f.completed}, f)), "task-checkbox", f.completed ? "check-circle" : "circle");
-            toggle.setAttribute("aria-label", "Toggle task completion");
+            toggle.setAttribute("aria-label", f.completed ? "Mark pending" : "Mark complete");
+            toggle.setAttribute("aria-pressed", String(Boolean(f.completed)));
             const details = node("div", "task-details");
             details.append(node("h3", "", f.title));
             if (f.description) details.append(node("p", "", f.description));
             const meta = node("div", "task-meta");
-            meta.append(node("span", "priority-badge priority-" + (f.priority || "Medium").toLowerCase(), (f.priority || "Medium") + " priority"));
-            if (f.due_date) meta.append(node("span", "", "Due " + preferencesDate(f.due_date)));
+            meta.append(node("span", "", (f.priority || "Medium") + " priority"));
+            if (f.due_date) meta.append(node("span", "", "Due " + new Intl.DateTimeFormat("en-GB", {day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(f.due_date + "T12:00:00Z"))));
             const project = projectNames().get(f.project_id);
             if (project) meta.append(node("span", "", project));
             details.append(meta); const controls = actions(record); for (const control of controls.querySelectorAll("button")) { control.setAttribute("aria-label",control.textContent); for (const child of [...control.childNodes]) if (child.nodeType === 3) child.remove(); } row.append(toggle, details, controls); list.append(row);
@@ -424,7 +435,7 @@ function projectsPage() {
         list.append(row);
     }
     const blank = empty("Give your bigger goals a dedicated space. Create your first project when you're ready.");
-    blank.prepend(node("h3", "", "Your projects start here."));
+    const emptyIcon = node("div", "empty-icon"), folder = node("i"); folder.dataset.lucide = "folder-open"; emptyIcon.append(folder); blank.prepend(emptyIcon, node("h3", "", "Your projects start here."));
     section.append(projects.length ? list : blank);
     const layout = node("section", "content-grid projects-content-grid"); layout.append(section); view.append(layout);
 }
@@ -438,15 +449,14 @@ function notesPage() {
     for (const note of records("note").sort((a, b) => (b.fields.updated_at || "").localeCompare(a.fields.updated_at || ""))) {
         const card = node("article", "note-card");
         const heading = node("div", "note-card-header");
-        heading.append(node("h3", "", note.fields.title), actions(note));
+        const controls = actions(note); controls.className = "note-card-actions"; heading.append(node("h3", "", note.fields.title), controls);
         const footer = node("div", "note-card-footer");
         footer.append(node("span", "", note.fields.updated_at ? "Updated " + preferencesDate(note.fields.updated_at) : "Saved on this device"));
-        footer.append(button("Read note", () => openDialog(note.fields.title,
-            node("p", "daymark-note-body", note.fields.content || "No content yet.")), "note-read-button"));
+        const read = button("Read note", () => openDialog(note.fields.title, node("p", "daymark-note-body", note.fields.content || "No content yet.")), "note-read-button", "arrow-up-right"); read.dataset.readNote = ""; footer.append(read);
         card.append(heading, node("p", "note-preview", note.fields.content || "No content yet."), footer);
         grid.append(card);
     }
-    section.append(grid.childElementCount ? grid : empty("Create your first note to get started."));
+    const blank = empty("Create your first note to get started."); const icon = node("i"); icon.dataset.lucide = "notebook-pen"; blank.prepend(icon, node("h3", "", "No notes yet")); section.append(grid.childElementCount ? grid : blank);
     const layout = node("section", "content-grid notes-content-grid"); layout.append(section); view.append(layout);
 }
 
@@ -460,7 +470,7 @@ function calendarPage() {
     const date = new Date(Date.UTC(year, monthIndex, 1));
     const label = new Intl.DateTimeFormat("en", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
     const { section, header } = panel(label);
-    section.classList.add("calendar-panel", "daymark-calendar");
+    section.classList.add("calendar-panel");
     header.firstElementChild.prepend(node("p", "eyebrow", "YOUR TIMELINE"));
     const controls = node("div", "calendar-controls");
     const move = (amount) => {
@@ -484,22 +494,22 @@ function calendarPage() {
     for (const day of monthGrid(year, monthIndex, preferences().week_start || "sunday")) {
         const tasks = due.get(day.key) || [];
         const classes = "calendar-day" + (day.key === now ? " is-today" : "") + (day.inMonth ? "" : " outside-month");
-        const cell = button("", () => { selectedDay = day.key; render(); }, classes);
-        cell.setAttribute("aria-label", preferencesDate(day.key) + ", " + tasks.length + " tasks");
-        cell.setAttribute("aria-pressed", String(day.key === selectedDay));
+        const cell = node("div", classes);
         cell.append(node("span", "calendar-day-number", day.day));
-        const group = node("span", "calendar-day-tasks");
-        for (const task of tasks.slice(0, 3)) group.append(node("span", "calendar-task", task.fields.title));
+        const group = node("div", "calendar-day-tasks");
+        for (const task of tasks) { const item = node("div", "calendar-task" + (task.fields.completed ? " completed" : ""), task.fields.title); item.title = task.fields.title; group.append(item); }
         cell.append(group);
-        if (tasks.length) cell.append(node("span", "calendar-mobile-count", tasks.length));
+        if (tasks.length) { const count = node("span", "calendar-mobile-count", tasks.length); count.setAttribute("aria-label", tasks.length + " tasks"); cell.append(count); }
         grid.append(cell);
     }
     scroll.append(grid);
     const agenda = node("section", "calendar-agenda");
-    const { section: agendaPanel, header: agendaHeader } = panel(preferencesDate(selectedDay));
-    agendaHeader.append(button("New task", () => editor("task", null, { due_date: selectedDay }), "primary-button"));
-    agendaPanel.append(taskList(due.get(selectedDay) || []));
-    agenda.append(agendaPanel);
+    const heading = node("h3", "", "Tasks this month"); heading.id = "agenda-heading"; agenda.setAttribute("aria-labelledby", heading.id);
+    const list = node("div"); list.id = "calendar-agenda-list";
+    const monthly = records("task").filter(t => t.fields.due_date?.startsWith(calendarKey.slice(0,7) + "-")).sort((a,b) => a.fields.due_date.localeCompare(b.fields.due_date));
+    if (!monthly.length) list.append(node("p", "", "No tasks due this month."));
+    for (const task of monthly) { const row = node("div", "calendar-agenda-row"), date = node("time", "", Number(task.fields.due_date.slice(-2))), title = node("span", task.fields.completed ? "completed" : "", task.fields.title); date.dateTime = task.fields.due_date; row.append(date,title); list.append(row); }
+    agenda.append(heading,list);
     section.append(scroll, agenda);
     const layout = node("section", "content-grid"); layout.append(section); view.append(layout);
 }
@@ -553,7 +563,7 @@ function settingsPage() {
     });
     const appearance = section("Appearance","Personalize the look and feel of your workspace.","palette"), appearanceOptions = node("div","settings-options"); appearance.append(appearanceOptions);
     function appearanceForm(title, description, classes, key, choices, label) {
-        const row = option(appearanceOptions,title,description);
+        const row = option(appearanceOptions,title,description); if (key === "density") row.classList.add("settings-density-option");
         form(row,classes,label,f=>{ const input=select(choices,fields[key]); input.name=key; input.setAttribute("aria-label",title); f.append(input); });
     }
     appearanceForm("Color theme","Choose the visual theme for Daymark.","theme-settings-form","theme",themeNames,"Apply theme");
@@ -573,8 +583,13 @@ function workspaceFooter() {
     brand.append(node("span", "", "Made for a more intentional life."), node("span", "", "Daymark © 2026"));
     links.setAttribute("aria-label", "Legal and support");
     for (const [label,page] of [["Privacy","privacy"],["Terms","terms"],["Contact & Feedback","contact"]]) { const a=node("a","",label); a.href="#"; a.addEventListener("click",e=>{e.preventDefault();run(()=>native.openHostedPage({page}));}); links.append(a); }
+    const android = node("a", "", "Android App"); android.href = "#"; android.addEventListener("click", e => { e.preventDefault(); run(() => native.openHostedPage({page:"android-app"})); }); links.prepend(android);
     footer.append(brand,links); return footer;
 }
+function updateNoteReadButtons() {
+    for (const card of view.querySelectorAll(".note-card")) { const preview = card.querySelector(".note-preview"), read = card.querySelector("[data-read-note]"); if (preview && read) read.hidden = preview.scrollHeight <= preview.clientHeight + 1; }
+}
+window.addEventListener("resize", updateNoteReadButtons);
 function render() {
     const route = currentRoute();
     document.title = routes[route] + " — Daymark";
@@ -585,9 +600,10 @@ function render() {
         else nav.removeAttribute("aria-current");
     }
     byId("overview-new-task")?.remove();
-    if (["overview", "tasks", "projects"].includes(route)) { const add = button(route === "projects" ? "New project" : route === "tasks" ? "Add task" : "New task", () => editor(route === "projects" ? "project" : "task"), route === "tasks" ? "primary-button" : "top-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
+    if (["overview", "tasks", "projects"].includes(route)) { const add = button(route === "projects" ? "New project" : route === "tasks" ? "Add task" : "New task", () => editor(route === "projects" ? "project" : "task"), route === "overview" ? "top-button" : "primary-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
     view.replaceChildren();
     pages[route]();
+    requestAnimationFrame(updateNoteReadButtons);
     if (route !== "overview") view.append(workspaceFooter());
     window.lucide?.createIcons();
 }
@@ -667,6 +683,7 @@ function displayEntry() {
     byId("approval-form").hidden = signed || !snapshot?.sign_in_pending;
     byId("entry-sync").hidden = !signed || !online;
     byId("entry-logout").hidden = !signed;
+    window.lucide?.createIcons();
 }
 
 async function refresh(force = false) {

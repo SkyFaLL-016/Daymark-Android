@@ -192,6 +192,11 @@ public final class DaymarkWorkspace extends Plugin {
             });
             return;
         }
+        if (page.equals("android-app")) {
+            openBrowser(getActivity(), Uri.parse("https://github.com/SkyFaLL-016/Daymark-Android/releases/latest"));
+            call.resolve();
+            return;
+        }
         if (!(page.equals("register") || page.equals("forgot-password")
             || page.equals("privacy") || page.equals("terms") || page.equals("contact"))) {
             call.reject("Invalid Daymark page");

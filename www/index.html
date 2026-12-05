@@ -13,25 +13,19 @@
     <script type="module" src="workspace.mjs"></script>
 </head>
 <body data-theme="stone" data-density="default" class="native-android">
-    <section class="daymark-entry" id="entry">
-        <div class="panel">
-            <div class="brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div>
-            <h1 id="entry-title">Opening Daymark</h1>
-            <p id="entry-message" role="status"></p>
-            <div id="entry-actions" class="daymark-actions" hidden>
-                <button class="primary-button" id="login">Sign in</button>
-                <button class="secondary-button" type="button" data-hosted="register">Create account</button>
-                <button class="secondary-button" type="button" data-hosted="forgot-password">Reset password</button>
-            </div>
-            <form class="task-form" id="approval-form" hidden>
-                <label for="approval-code">One-time code from your browser</label>
-                <input id="approval-code" name="code" autocomplete="one-time-code" spellcheck="false" required maxlength="43">
-                <button class="primary-button" type="submit">Finish sign-in</button>
-            </form>
-            <button class="secondary-button" type="button" id="entry-sync" hidden>Retry sync</button>
-            <button class="secondary-button" type="button" id="entry-logout" hidden>Log out</button>
-        </div>
-    </section>
+    <div class="app-layout public-layout daymark-entry" id="entry">
+      <main class="main-content">
+        <div class="public-brand"><div class="brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div></div>
+        <section class="welcome-section"><div><p class="eyebrow">YOUR PERSONAL WORKSPACE</p><h1>Welcome back.</h1><p class="welcome-subtitle">Sign in to continue where you left off.</p></div></section>
+        <section class="content-grid"><div class="panel settings-panel">
+          <div class="settings-section-heading"><div class="settings-section-icon"><i data-lucide="lock-keyhole"></i></div><div><h2 id="entry-title">Opening Daymark</h2><p id="entry-message" role="status"></p></div></div>
+          <div id="entry-actions" hidden><div class="modal-actions"><button class="primary-button" id="login">Sign in</button></div><p class="auth-switch"><button class="daymark-auth-link" type="button" data-hosted="forgot-password">Forgot your password?</button></p><p class="auth-switch">Don't have an account? <button class="daymark-auth-link" type="button" data-hosted="register">Create one</button></p></div>
+          <form class="task-form" id="approval-form" hidden><div class="form-group"><label for="approval-code">One-time code from your browser</label><input id="approval-code" name="code" autocomplete="one-time-code" spellcheck="false" required maxlength="43"></div><button class="primary-button" type="submit">Finish sign-in</button></form>
+          <button class="secondary-button" type="button" id="entry-sync" hidden>Retry sync</button><button class="secondary-button" type="button" id="entry-logout" hidden>Log out</button>
+        </div></section>
+        <footer class="footer global-footer"><div class="global-footer-brand"><span>Made for a more intentional life.</span><span>Daymark © 2026</span></div><nav class="global-footer-links" aria-label="Legal and support"><button class="daymark-auth-link" data-hosted="android-app">Android App</button><button class="daymark-auth-link" data-hosted="privacy">Privacy</button><button class="daymark-auth-link" data-hosted="terms">Terms</button><button class="daymark-auth-link" data-hosted="contact">Contact &amp; Feedback</button></nav></footer>
+      </main>
+    </div>
     <div class="app-layout" id="workspace" hidden>
         <header class="mobile-header">
             <div class="mobile-brand"><div class="brand-icon">D</div><span>Daymark<span class="brand-dot">.</span></span></div>
@@ -65,10 +59,10 @@
             <div id="view"></div>
         </main>
     </div>
-    <dialog class="panel daymark-dialog" id="dialog" aria-labelledby="dialog-title">
-        <div class="panel-heading">
-            <h2 id="dialog-title"></h2>
-            <button class="secondary-button" id="dialog-close" type="button" aria-label="Close">×</button>
+    <dialog class="task-modal daymark-dialog" id="dialog" aria-labelledby="dialog-title">
+        <div class="modal-heading">
+            <div><p class="eyebrow" id="dialog-eyebrow"></p><h2 id="dialog-title"></h2><p class="modal-subtitle" id="dialog-subtitle"></p></div>
+            <button class="modal-close" id="dialog-close" type="button" aria-label="Close"><i data-lucide="x"></i></button>
         </div>
         <div id="dialog-content"></div>
         <p id="dialog-error" class="flash-message error" role="alert" hidden></p>
