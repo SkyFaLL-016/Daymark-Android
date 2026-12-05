@@ -275,3 +275,40 @@ body.native-android #entry {
 .daymark-dialog:has(.daymark-sync-divider) .panel-heading {
     padding-top: 12px;
 }
+
+
+/* Native authentication and footer rhythm. */
+body.native-android #entry > .main-content {
+  min-height: 100%; height: auto; width: min(100%, 540px);
+  display: flex; flex-direction: column; padding-bottom: 0;
+}
+#entry .settings-panel { padding: 20px; }
+#entry .eyebrow { color: var(--accent); }
+#entry #entry-actions .modal-actions { margin-top: 0; }
+#entry #login { width: 100%; justify-content: center; }
+#entry .auth-switch { font-size: 14px; line-height: 1.6; margin-top: 14px; }
+#entry .auth-switch + .auth-switch { margin-top: 10px; }
+#entry #approval-form { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); gap: 12px; }
+#entry #approval-form label { font-size: 13px; color: var(--muted); }
+#entry #approval-form input { min-width: 0; width: 100%; }
+#entry #approval-form > button { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+#entry .global-footer-links button { color: var(--muted); font-size: 12px; text-decoration: none; }
+#entry .global-footer-links button[data-hosted="contact"] { color: var(--accent); }
+#entry .global-footer-links button:focus-visible { text-decoration: underline; }
+#entry .main-content > .footer, #workspace #view > .footer { margin-top: auto; padding: 24px 0 12px; flex-shrink: 0; }
+#entry .content-grid { margin-bottom: 20px; }
+#workspace #view { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; }
+#workspace #view > .footer { padding-top: 32px; }
+
+
+/* Native sign-in: keep secondary actions quiet and the code fallback conditional. */
+#entry .settings-panel { padding: 22px; }
+#entry .settings-section-heading { margin-bottom: 24px; }
+#entry #entry-actions .modal-actions { border: 0; padding: 0; margin: 0; }
+#entry #login { min-height: 46px; }
+#entry #entry-actions .auth-switch { text-align: center; font-size: 13px; line-height: 1.6; margin: 18px 0 0; }
+#entry #entry-actions .auth-switch + .auth-switch { border-top: 1px solid var(--border); padding-top: 18px; margin-top: 20px; }
+#entry #entry-actions .daymark-auth-link { font-size: inherit; line-height: inherit; }
+#entry .daymark-approval-toggle { display: block; margin: 18px auto 0; font-size: 12px; }
+#entry #approval-form { margin-top: 24px; padding-top: 20px; }
+#entry #approval-form[hidden], #entry .daymark-approval-toggle[hidden] { display: none !important; }

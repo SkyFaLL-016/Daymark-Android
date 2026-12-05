@@ -747,6 +747,19 @@ function updateBarColors() {
         navigationBar: colors.getPropertyValue("--sidebar").trim() || "#1D1E1B" }).catch(() => {});
 }
 
+let showApprovalCode = false;
+const approvalToggle = document.createElement("button");
+approvalToggle.type = "button";
+approvalToggle.className = "daymark-auth-link daymark-approval-toggle";
+approvalToggle.textContent = "Already have a sign-in code?";
+approvalToggle.hidden = true;
+byId("approval-form").before(approvalToggle);
+approvalToggle.addEventListener("click", () => {
+    showApprovalCode = true;
+    displayEntry();
+    byId("approval-code").focus();
+});
+
 function displayEntry() {
     const signed = snapshot?.signed_in;
     const online = snapshot?.online;
@@ -763,7 +776,10 @@ function displayEntry() {
         ? online ? "Daymark is downloading your workspace." : "Connect to finish downloading this workspace."
         : online ? "Continue through Daymark in your browser." : "Connect to the internet to sign in.";
     byId("entry-actions").hidden = Boolean(signed);
-    byId("approval-form").hidden = signed || !snapshot?.sign_in_pending;
+    const pending = !signed && Boolean(snapshot?.sign_in_pending);
+    if (!pending) showApprovalCode = false;
+    approvalToggle.hidden = !pending || showApprovalCode;
+    byId("approval-form").hidden = !pending || !showApprovalCode;
     byId("entry-sync").hidden = !signed || !online;
     byId("entry-logout").hidden = !signed;
     window.lucide?.createIcons();
@@ -783,6 +799,7 @@ async function refresh(force = false) {
         if (identityChanged) {
             if (dialog.open) dialog.close();
             content.replaceChildren();
+            showApprovalCode = false;
             byId("approval-code").value = "";
             drawer(false);
             history.replaceState(null, "", "#overview");
@@ -844,6 +861,7 @@ function signOut() {
 byId("login").addEventListener("click", async () => {
     try {
         await native.beginSignIn();
+        showApprovalCode = true;
         await refresh(true);
     } catch {
         byId("entry-message").textContent = "Could not start sign-in. Connect to Daymark and retry.";
@@ -853,6 +871,7 @@ byId("approval-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
         await native.completeSignIn({ code: byId("approval-code").value });
+        showApprovalCode = false;
         byId("approval-code").value = "";
         await refresh(true);
     } catch {
