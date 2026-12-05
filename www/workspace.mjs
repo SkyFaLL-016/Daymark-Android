@@ -428,7 +428,7 @@ function tasksPage() {
             details.append(node("h3", "", f.title));
             if (f.description) details.append(node("p", "", f.description));
             const meta = node("div", "task-meta");
-            meta.append(node("span", "", (f.priority || "Medium") + " priority"));
+            meta.append(node("span", "priority-badge priority-" + (f.priority || "Medium").toLowerCase(), f.priority || "Medium"));
             if (f.due_date) meta.append(node("span", "", "Due " + new Intl.DateTimeFormat("en-GB", {day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(f.due_date + "T12:00:00Z"))));
             const project = projectNames().get(f.project_id);
             if (project) meta.append(node("span", "", project));
