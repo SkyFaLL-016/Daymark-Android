@@ -3,10 +3,10 @@
   "appName": "Daymark",
   "webDir": "www",
   "server": {
-    "url": "https://daymark.runs-at.dev",
+    "hostname": "localhost",
+    "androidScheme": "https",
     "cleartext": false,
-    "allowNavigation": [],
-    "errorPath": "offline.html"
+    "allowNavigation": []
   },
   "android": {
   "backgroundColor": "#242522",
