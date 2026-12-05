@@ -110,7 +110,7 @@ function panel(title, description) {
 function pageHeading(title, detail, action) {
     const header = node("section", "welcome-section");
     const heading = node("div");
-    heading.append(node("h1", "", title), node("p", "welcome-subtitle", detail));
+    heading.append(node("p", "eyebrow", ({tasks:"YOUR TASK LIST", projects:"YOUR WORKSPACE", notes:"YOUR NOTES", calendar:"YOUR SCHEDULE", settings:"YOUR WORKSPACE"})[currentRoute()] || "YOUR WORKSPACE"), node("h1", "", title), node("p", "welcome-subtitle", detail));
     header.append(heading);
     if (action) header.append(action);
     view.append(header);
@@ -143,7 +143,7 @@ function select(options, current) {
 }
 
 function field(form, name, label, input) {
-    const wrapper = node("div", "daymark-form-field");
+    const wrapper = node("div", "form-group daymark-form-field");
     const title = node("label", "", label);
     input.name = name;
     input.id = "daymark-field-" + name;
@@ -181,7 +181,9 @@ function editor(kind, record, defaults = {}) {
     }
     const submit = node("button", "primary-button", record ? "Save changes" : "Create " + kind);
     submit.type = "submit";
-    form.append(submit);
+    const modalActions = node("div", "modal-actions");
+    modalActions.append(button("Cancel", () => dialog.close()), submit);
+    form.append(modalActions);
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         submit.disabled = true;
@@ -337,9 +339,9 @@ function overviewPage() {
 }
 
 function tasksPage() {
-    pageHeading("My Tasks.", "See what needs your attention.", button("New task", () => editor("task"), "top-button"));
-    const { section } = panel("All tasks");
-    const toolbar = node("div", "task-toolbar");
+    pageHeading("My Tasks.", "All your tasks in one place.");
+    const section = node("section", "panel tasks-panel my-tasks-page");
+    const toolbar = node("div", "task-management-toolbar");
     const search = node("input");
     search.type = "search";
     search.id = "task-search-input";
@@ -350,7 +352,26 @@ function tasksPage() {
     const sort = select({ recent: "Recently added", oldest: "Oldest", "due-date": "Due date", priority: "Priority" }, taskOptions.sort);
     sort.setAttribute("aria-label", "Sort tasks");
     const result = node("div");
-    const refresh = () => result.replaceChildren(taskList(taskView(records("task"), { ...taskOptions, projectNames: projectNames() })));
+    const refresh = () => {
+        const list = node("div", "task-list");
+        for (const record of taskView(records("task"), { ...taskOptions, projectNames: projectNames() })) {
+            const f = record.fields;
+            const row = node("div", "task-item" + (f.completed ? " completed" : ""));
+            const toggle = button("", () => run(() => save("task", record.id, "edit", {completed: !f.completed}, f)), "task-checkbox", f.completed ? "check-circle" : "circle");
+            toggle.setAttribute("aria-label", "Toggle task completion");
+            const details = node("div", "task-details");
+            details.append(node("h3", "", f.title));
+            if (f.description) details.append(node("p", "", f.description));
+            const meta = node("div", "task-meta");
+            meta.append(node("span", "", (f.priority || "Medium") + " priority"));
+            if (f.due_date) meta.append(node("span", "", "Due " + preferencesDate(f.due_date)));
+            const project = projectNames().get(f.project_id);
+            if (project) meta.append(node("span", "", project));
+            details.append(meta); row.append(toggle, details, actions(record)); list.append(row);
+        }
+        if (!list.children.length) list.append(empty("No tasks to display."));
+        result.replaceChildren(list); window.lucide?.createIcons();
+    };
     for (const [value, label] of Object.entries(filterNames)) {
         const control = button(label, () => {
             taskOptions.filter = value;
@@ -368,16 +389,24 @@ function tasksPage() {
     search.addEventListener("input", () => { taskOptions.search = search.value; refresh(); });
     sort.addEventListener("change", () => { taskOptions.sort = sort.value; refresh(); });
     const bottom = node("div", "task-toolbar-bottom");
-    bottom.append(filters, sort);
-    toolbar.append(search, bottom);
+    sort.id = "task-sort-select";
+    const sortWrap = node("div", "task-sort");
+    const sortLabel = node("label", "", "Sort by"); sortLabel.htmlFor = sort.id;
+    sortWrap.append(sortLabel, sort);
+    const searchWrap = node("div", "task-search");
+    const searchIcon = node("i"); searchIcon.dataset.lucide = "search";
+    searchWrap.append(searchIcon, search);
+    bottom.append(filters, sortWrap);
+    toolbar.append(searchWrap, bottom);
     section.append(toolbar, result);
     refresh();
     view.append(section);
 }
 
 function projectsPage() {
-    pageHeading("Projects.", "Bring your bigger goals together in one place.", button("New project", () => editor("project"), "top-button"));
+    pageHeading("Projects.", "Bring your bigger goals together in one place.");
     const { section, header } = panel("All projects");
+    header.firstElementChild.prepend(node("p", "eyebrow", "YOUR BIGGER PICTURE"));
     const list = node("div", "project-list");
     const projects = records("project").sort((a, b) => (b.fields.created_at || "").localeCompare(a.fields.created_at || ""));
     header.append(node("span", "task-count", projects.length + " projects"));
@@ -389,14 +418,17 @@ function projectsPage() {
         row.append(details, actions(project));
         list.append(row);
     }
-    section.append(projects.length ? list : empty("No projects yet."));
-    view.append(section);
+    const blank = empty("Give your bigger goals a dedicated space. Create your first project when you're ready.");
+    blank.prepend(node("h3", "", "Your projects start here."));
+    section.append(projects.length ? list : blank);
+    const layout = node("section", "content-grid projects-content-grid"); layout.append(section); view.append(layout);
 }
 
 function notesPage() {
     pageHeading("Notes.", "Capture your thoughts and keep important information close.");
     const { section, header } = panel("All Notes", "Keep track of your ideas and thoughts.");
-    header.append(button("New Note", () => editor("note"), "primary-button"));
+    section.classList.add("notes-panel");
+    header.append(button("New Note", () => editor("note"), "primary-button", "plus"));
     const grid = node("div", "notes-grid");
     for (const note of records("note").sort((a, b) => (b.fields.updated_at || "").localeCompare(a.fields.updated_at || ""))) {
         const card = node("article", "note-card");
@@ -409,12 +441,12 @@ function notesPage() {
         card.append(heading, node("p", "note-preview", note.fields.content || "No content yet."), footer);
         grid.append(card);
     }
-    section.append(grid.childElementCount ? grid : empty("No notes yet."));
-    view.append(section);
+    section.append(grid.childElementCount ? grid : empty("Create your first note to get started."));
+    const layout = node("section", "content-grid notes-content-grid"); layout.append(section); view.append(layout);
 }
 
 function calendarPage() {
-    pageHeading("Calendar.", "See what’s coming up.");
+    pageHeading("Calendar.", "See what's ahead and stay on top of your plans.");
     const now = today();
     if (!calendarKey) calendarKey = now;
     if (!selectedDay) selectedDay = now;
@@ -424,6 +456,7 @@ function calendarPage() {
     const label = new Intl.DateTimeFormat("en", { timeZone: "UTC", month: "long", year: "numeric" }).format(date);
     const { section, header } = panel(label);
     section.classList.add("calendar-panel", "daymark-calendar");
+    header.firstElementChild.prepend(node("p", "eyebrow", "YOUR TIMELINE"));
     const controls = node("div", "calendar-controls");
     const move = (amount) => {
         calendarKey = new Date(Date.UTC(year, monthIndex + amount, 1)).toISOString().slice(0, 10);
@@ -431,7 +464,7 @@ function calendarPage() {
         render();
     };
     controls.append(button("Today", () => { calendarKey = now; selectedDay = now; render(); }),
-        button("Previous", () => move(-1)), button("Next", () => move(1)));
+        button("←", () => move(-1)), button("→", () => move(1)));
     header.append(controls);
     const scroll = node("div", "calendar-scroll");
     const grid = node("div", "calendar-grid");
@@ -463,7 +496,7 @@ function calendarPage() {
     agendaPanel.append(taskList(due.get(selectedDay) || []));
     agenda.append(agendaPanel);
     section.append(scroll, agenda);
-    view.append(section);
+    const layout = node("section", "content-grid"); layout.append(section); view.append(layout);
 }
 
 function settingsPage() {
@@ -520,9 +553,10 @@ function render() {
         else nav.removeAttribute("aria-current");
     }
     byId("overview-new-task")?.remove();
-    if (route === "overview") { const add = button("New task", () => editor("task"), "top-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
+    if (["overview", "tasks", "projects"].includes(route)) { const add = button(route === "projects" ? "New project" : route === "tasks" ? "Add task" : "New task", () => editor(route === "projects" ? "project" : "task"), route === "tasks" ? "primary-button" : "top-button", "plus"); add.id = "overview-new-task"; byId("sync-status").after(add); }
     view.replaceChildren();
     pages[route]();
+    if (route !== "overview") { const footer = node("footer", "footer"); footer.append(node("span", "", "Made for a more intentional life."), node("span", "", "Daymark © 2026")); view.append(footer); }
     window.lucide?.createIcons();
 }
 
