@@ -1,5 +1,10 @@
 package dev.runsat.daymark;
 
+import dev.runsat.daymark.InstrumentationAccess.MobileClient;
+import dev.runsat.daymark.InstrumentationAccess.OfflineStore;
+import dev.runsat.daymark.InstrumentationAccess.OfflineWorkspace;
+import dev.runsat.daymark.InstrumentationAccess.SyncCoordinator;
+
 import android.content.Context;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;

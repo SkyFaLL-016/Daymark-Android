@@ -239,7 +239,6 @@ body.native-android #entry {
 
 /* Preserve original dashboard flow; status occupies existing top spacing. */
 #workspace #view { position:relative; }
-#workspace .dashboard-sync-row { position:absolute; top:6px; right:0; margin:0; z-index:1; }
 .daymark-logout-checkbox { display:flex; flex-wrap:nowrap; align-items:center; gap:10px; margin:16px 0; }
 .daymark-roller-row { display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:8px; }
 .daymark-roller-col { min-width:0; text-align:center; }
@@ -313,3 +312,6 @@ body.native-android #entry > .main-content {
 #entry #approval-form { margin-top: 24px; padding-top: 20px; }
 #entry #approval-form[hidden], #entry .daymark-approval-toggle[hidden] { display: none !important; }
 .daymark-dialog #dialog-close { min-width: 40px; min-height: 40px; padding: 0; font-size: 22px; }
+
+#workspace .dashboard-sync-row[hidden] { display: none !important; }
+

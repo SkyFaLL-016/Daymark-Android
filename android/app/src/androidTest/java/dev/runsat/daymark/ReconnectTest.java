@@ -1,5 +1,10 @@
 package dev.runsat.daymark;
 
+import dev.runsat.daymark.InstrumentationAccess.MobileClient;
+import dev.runsat.daymark.InstrumentationAccess.OfflineStore;
+import dev.runsat.daymark.InstrumentationAccess.OfflineWorkspace;
+import dev.runsat.daymark.InstrumentationAccess.SyncCoordinator;
+
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.os.Build;
@@ -65,7 +70,7 @@ public class ReconnectTest {
             airplane(true);
             waitFor(() -> connectivity.getActiveNetwork() == null, 20_000, "The emulator did not disconnect");
             workspace.edit(owner.generation, "note", "", "create", new JSONObject().put("title", "Reconnect fixture"), null);
-            DaymarkSyncWorker.schedule(context);
+            InstrumentationAccess.scheduleSync(context);
             Thread.sleep(1200);
             assertEquals(1, workspace.snapshot().getInt("pending"));
             airplane(false);

@@ -12,11 +12,24 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dialog = byId("dialog");
 const content = byId("dialog-content");
 const view = byId("view");
+// The shell owns these controls for the lifetime of this document. Only #view
+// contains route-owned nodes and is cleared during navigation or sign-out.
+const syncRow = byId("dashboard-sync-row");
+const syncButton = byId("sync-status");
+const toolbarAction = byId("overview-new-task");
+const toolbarLabel = toolbarAction.querySelector("span");
+const toolbarActions = {
+    overview: ["New task", "task", "top-button"],
+    tasks: ["Add task", "task", "primary-button"],
+    projects: ["New project", "project", "primary-button"],
+};
 let taskOptions = { filter: "all", search: "", sort: "recent" };
 let snapshot;
 let calendarKey;
 let selectedDay;
-let refreshing = false;
+let refreshPromise;
+let queuedForce = false;
+let refreshIssue;
 let uiEpoch = 0;
 let lastPage;
 let settingsDirty = false;
@@ -662,19 +675,14 @@ function render() {
         if (nav.dataset.route === route) nav.setAttribute("aria-current", "page");
         else nav.removeAttribute("aria-current");
     }
-    const syncButton = byId("sync-status");
-    const toolbar = document.querySelector("#workspace .topbar");
-    toolbar.append(syncButton);
-    syncButton.hidden = route !== "overview";
-    byId("overview-actions")?.remove();
-    byId("overview-new-task")?.remove();
-    if (["overview", "tasks", "projects"].includes(route)) { const add = button(route === "projects" ? "New project" : route === "tasks" ? "Add task" : "New task", () => editor(route === "projects" ? "project" : "task"), route === "overview" ? "top-button" : "primary-button", "plus"); add.id = "overview-new-task"; toolbar.append(add); }
-    view.replaceChildren();
-    if (route === "overview") {
-        const row = node("div", "dashboard-sync-row");
-        row.append(syncButton);
-        view.append(row);
+    syncRow.hidden = route !== "overview";
+    const action = toolbarActions[route];
+    toolbarAction.hidden = !action;
+    if (action) {
+        toolbarLabel.textContent = action[0];
+        toolbarAction.className = action[2];
     }
+    view.replaceChildren();
     pages[route]();
     requestAnimationFrame(() => { updateNoteReadButtons(); requestAnimationFrame(updateNoteReadButtons); });
     if (route !== "overview") view.append(workspaceFooter());
@@ -735,7 +743,6 @@ function displayWorkspace() {
     byId("account-name").textContent = values.full_name || "";
     byId("account-initial").textContent = values.full_name?.slice(0, 1).toUpperCase() || "D";
     const syncLabel = changeSummary(snapshot);
-    const syncButton = byId("sync-status");
     syncButton.textContent = (syncLabel === "Synchronization error" ? "Sync error" : syncLabel) + (snapshot.pending ? " · " + snapshot.pending : "");
     syncButton.setAttribute("aria-label", syncLabel + (snapshot.pending ? ", " + snapshot.pending + " pending" : ""));
     updateBarColors();
@@ -764,6 +771,8 @@ function displayEntry() {
     const signed = snapshot?.signed_in;
     const online = snapshot?.online;
     byId("workspace").hidden = true;
+    syncRow.hidden = true;
+    toolbarAction.hidden = true;
     view.replaceChildren();
     byId("account-name").textContent = "";
     byId("account-initial").textContent = "";
@@ -780,22 +789,45 @@ function displayEntry() {
     if (!pending) showApprovalCode = false;
     approvalToggle.hidden = !pending || showApprovalCode;
     byId("approval-form").hidden = !pending || !showApprovalCode;
-    byId("entry-sync").hidden = !signed || !online;
-    byId("entry-logout").hidden = !signed;
+    // Keep initial loading uncluttered while allowing account recovery if it stalls.
+    const syncStatus = snapshot?.sync?.status;
+    byId("entry-sync").hidden = !(signed && online && syncStatus === "error");
+    byId("entry-logout").hidden = !(signed && (!online || syncStatus === "error"));
     window.lucide?.createIcons();
 }
 
-async function refresh(force = false) {
-    if (!native || refreshing) return;
-    refreshing = true;
+function reportRenderFailure(error) {
+    refreshIssue = "render";
+    console.error("Daymark workspace rendering failed", error);
+    if (snapshot?.sync?.ready) notice("Could not display this page. Try navigating again.");
+    else byId("entry-message").textContent = "Could not display the Daymark workspace.";
+}
+
+async function refreshOnce(force) {
     const epoch = uiEpoch;
+    let next;
     try {
         const heartbeat = force ? null : await native.heartbeat();
-        if (heartbeat && snapshot && snapshot.change === heartbeat.change && snapshot.online === heartbeat.online) return;
-        const next = await native.snapshot();
         if (epoch !== uiEpoch) return;
+        if (!refreshIssue && heartbeat && snapshot && snapshot.change === heartbeat.change && snapshot.online === heartbeat.online) return;
+        next = await native.snapshot();
+    } catch (error) {
+        if (epoch !== uiEpoch) return;
+        refreshIssue = "storage";
+        console.error("Daymark native workspace read failed", error);
+        if (snapshot?.sync?.ready) notice("Local storage could not be read. Your saved changes have been left on this device.");
+        else byId("entry-message").textContent = "Daymark could not open its local storage.";
+        return;
+    }
+    if (epoch !== uiEpoch) return;
+    const reconnected = next.online && snapshot && !snapshot.online;
+    try {
         const identityChanged = snapshot && snapshot.generation !== next.generation;
-        const repaint = force || !snapshot || identityChanged || JSON.stringify(next.records) !== JSON.stringify(snapshot.records) || JSON.stringify(next.account_profile) !== JSON.stringify(snapshot.account_profile);
+        const repaint = force || refreshIssue === "render" || !snapshot || identityChanged || next.sync?.ready !== snapshot.sync?.ready
+            || JSON.stringify(next.records) !== JSON.stringify(snapshot.records)
+            || JSON.stringify(next.account_profile) !== JSON.stringify(snapshot.account_profile);
+        if (refreshIssue || identityChanged) notice("");
+        refreshIssue = undefined;
         if (identityChanged) {
             if (dialog.open) dialog.close();
             content.replaceChildren();
@@ -807,23 +839,42 @@ async function refresh(force = false) {
             selectedDay = undefined;
             calendarKey = undefined;
             settingsDirty = false;
+            lastPage = "overview";
         }
-        const reconnected = next.online && snapshot && !snapshot.online;
         snapshot = next;
-        if (reconnected) await native.sync();
         if (!next.signed_in || !next.sync?.ready) {
             displayEntry();
-            return;
+        } else {
+            displayWorkspace();
+            if (repaint && !(currentRoute() === "settings" && settingsDirty)) render();
         }
-        displayWorkspace();
-        if (repaint && !(currentRoute() === "settings" && settingsDirty)) render();
-        if (identityChanged) notice("");
     } catch (error) {
-        if (snapshot?.sync?.ready) notice("Local storage could not be read. Your saved changes have been left on this device.");
-        else byId("entry-message").textContent = "Daymark could not open its local storage.";
-    } finally {
-        refreshing = false;
+        reportRenderFailure(error);
     }
+    if (next.signed_in && reconnected) requestSync();
+}
+
+function refresh(force = false) {
+    if (!native) return Promise.resolve();
+    queuedForce ||= force;
+    if (!refreshPromise) {
+        refreshPromise = (async () => {
+            try {
+                do {
+                    const forceNext = queuedForce;
+                    queuedForce = false;
+                    await refreshOnce(forceNext);
+                } while (queuedForce);
+            } finally {
+                refreshPromise = undefined;
+            }
+        })();
+    }
+    return refreshPromise;
+}
+
+function requestSync() {
+    return native.sync().catch(error => console.error("Daymark could not schedule synchronization", error));
 }
 
 function signOut() {
@@ -852,6 +903,8 @@ function signOut() {
         taskOptions = { filter: "all", search: "", sort: "recent" };
         selectedDay = calendarKey = undefined;
         settingsDirty = false;
+        lastPage = "overview";
+        refreshIssue = undefined;
         displayEntry();
         await refresh(true);
     }, true), "primary-button"));
@@ -884,7 +937,11 @@ for (const control of document.querySelectorAll("[data-hosted]")) {
 byId("entry-sync").addEventListener("click", () => native?.sync());
 byId("entry-logout").addEventListener("click", signOut);
 byId("sign-out").addEventListener("click", signOut);
-byId("sync-status").addEventListener("click", syncDialog);
+syncButton.addEventListener("click", syncDialog);
+toolbarAction.addEventListener("click", () => {
+    const action = toolbarActions[currentRoute()];
+    if (action && snapshot?.signed_in && snapshot.sync?.ready) editor(action[1]);
+});
 byId("mobile-menu-toggle").addEventListener("click", () => drawer(true));
 byId("mobile-sidebar-close").addEventListener("click", () => drawer(false));
 byId("mobile-sidebar-backdrop").addEventListener("click", () => drawer(false));
@@ -896,7 +953,10 @@ window.addEventListener("hashchange", () => {
     drawer(false);
     settingsDirty = false;
     if (dialog.open) dialog.close();
-    if (snapshot?.sync?.ready) render();
+    if (snapshot?.signed_in && snapshot.sync?.ready) {
+        try { render(); }
+        catch (error) { reportRenderFailure(error); }
+    }
     lastPage = currentRoute();
 });
 app?.addListener("backButton", ({ canGoBack }) => {
@@ -907,7 +967,7 @@ app?.addListener("backButton", ({ canGoBack }) => {
     else app.exitApp();
 });
 app?.addListener("resume", () => refresh(true));
-window.addEventListener("online", () => { native?.sync(); refresh(true); });
+window.addEventListener("online", () => refresh(true));
 window.addEventListener("offline", () => refresh(true));
 if (native) {
     refresh(true);

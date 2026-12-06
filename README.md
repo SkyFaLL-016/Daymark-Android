@@ -27,7 +27,7 @@ Download the signed APK from the repository's Releases section.
 
 **Development target:** v1.1.0 (versionCode 2)
 
-**Minimum Android version:** Android 7.0 (API 24)
+**Minimum Android version:** Android 7.0 (API 24). Keep the device's WebView provider up to date. On Android 7–9 this is usually Chrome. Daymark's workspace uses newer web features than Capacitor's baseline.
 
 ## Installation
 
@@ -75,6 +75,8 @@ On Linux or macOS:
 ```sh
 ./gradlew assembleDebug
 ```
+
+Use `:app:assembleRelease` for an unsigned official release candidate. Signing is a separate release-owner step. Keep loopback origins, test signing, test CAs and instrumentation in their isolated debug setup.
 
 ## Security and integrity
 
